@@ -86,3 +86,22 @@ export const monthLabel = (ym: string, withYear = false): string => {
 /** "Sep 15" — local calendar, consistent with todayISO/monthKey. */
 export const shortDate = (dt: Date): string =>
   `${MONTH_NAMES[dt.getMonth()]} ${dt.getDate()}`;
+
+/**
+ * A ledger day's heading: "Today", "Yesterday", else "Sun, Dec 20" — with
+ * the year when `withYear` (a search across seasons can span several).
+ * `today` is YYYY-MM-DD. A save can hold an empty or unreadable date, so
+ * those read "No date" rather than "Invalid Date".
+ */
+export const dayHeading = (date: string, today: string, withYear = false): string => {
+  const [y, m, d] = today.split("-").map(Number);
+  if (date === today) return "Today";
+  // Day 0 of a month = the last day of the month before; Date handles it.
+  if (date === toLocalISO(new Date(y, m - 1, d - 1))) return "Yesterday";
+  const dt = new Date(date + "T12:00");
+  if (Number.isNaN(dt.getTime())) return "No date";
+  return dt.toLocaleDateString("en-US", {
+    weekday: "short", month: "short", day: "numeric",
+    ...(withYear ? { year: "numeric" } : {}),
+  });
+};

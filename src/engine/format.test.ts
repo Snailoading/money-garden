@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fmt, fmtK, monthKey, msUntilNextDay, shortDate, toLocalISO, todayISO } from "./format";
+import { dayHeading, fmt, fmtK, monthKey, msUntilNextDay, shortDate, toLocalISO, todayISO } from "./format";
 
 describe("local calendar dates (timezone fix)", () => {
   it("stamps just-after-midnight with the local date, not UTC's", () => {
@@ -147,5 +147,31 @@ describe("msUntilNextDay — when the garden's 'today' turns over", () => {
       expect(msUntilNextDay(lateSat)).toBe(2 * 3_600_000); // 22:00 → 01:00 is two real hours
       landsOnNextMidnight(new Date(2026, 8, 6, 12, 0));
     });
+  });
+});
+
+describe("dayHeading — the ledger's date headings", () => {
+  it("says Today and Yesterday, then the weekday and date", () => {
+    expect(dayHeading("2026-12-22", "2026-12-22")).toBe("Today");
+    expect(dayHeading("2026-12-21", "2026-12-22")).toBe("Yesterday");
+    expect(dayHeading("2026-12-20", "2026-12-22")).toBe("Sun, Dec 20");
+  });
+
+  it("finds yesterday across a month end, a year end and a leap day", () => {
+    expect(dayHeading("2026-11-30", "2026-12-01")).toBe("Yesterday");
+    expect(dayHeading("2025-12-31", "2026-01-01")).toBe("Yesterday");
+    expect(dayHeading("2028-02-29", "2028-03-01")).toBe("Yesterday");
+  });
+
+  it("adds the year on request, but never to Today or Yesterday", () => {
+    expect(dayHeading("2025-12-20", "2026-12-22", true)).toBe("Sat, Dec 20, 2025");
+    expect(dayHeading("2026-12-22", "2026-12-22", true)).toBe("Today");
+    expect(dayHeading("2026-12-21", "2026-12-22", true)).toBe("Yesterday");
+  });
+
+  it("names a day after today by its date, and an empty or unreadable date 'No date'", () => {
+    expect(dayHeading("2026-12-23", "2026-12-22")).toBe("Wed, Dec 23");
+    expect(dayHeading("", "2026-12-22")).toBe("No date");
+    expect(dayHeading("someday", "2026-12-22")).toBe("No date");
   });
 });

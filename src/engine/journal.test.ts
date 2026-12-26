@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "./types";
-import { filterTransactions, isFilterActive, matchesFilter, SAVING_LABEL } from "./journal";
+import { filterTransactions, groupByDate, isFilterActive, matchesFilter, newestDateFirst, SAVING_LABEL } from "./journal";
 
 // Sample builder, same idiom as commitments.test.ts: defaults spread-overridden.
 const tx = (over: Partial<Transaction> = {}): Transaction => ({
@@ -117,5 +117,46 @@ describe("isFilterActive", () => {
     expect(isFilterActive({ link: "goal" })).toBe(true);
     expect(isFilterActive({ from: "2026-06-01" })).toBe(true);
     expect(isFilterActive({ to: "2026-06-30" })).toBe(true);
+  });
+});
+
+describe("newestDateFirst", () => {
+  it("puts the newest date first, also across months and years", () => {
+    const txs = [
+      tx({ id: "dec31", date: "2025-12-31" }),
+      tx({ id: "jan2", date: "2026-01-02" }),
+      tx({ id: "nov9", date: "2025-11-09" }),
+      tx({ id: "nov10", date: "2025-11-10" }),
+    ];
+    expect(ids(newestDateFirst(txs))).toEqual(["jan2", "dec31", "nov10", "nov9"]);
+  });
+
+  it("keeps same-day entries in stored order (newest logged first)", () => {
+    const txs = [
+      tx({ id: "backdated", date: "2026-06-01" }),
+      tx({ id: "dinner", date: "2026-06-02" }),
+      tx({ id: "lunch", date: "2026-06-02" }),
+      tx({ id: "rent", date: "2026-06-01" }),
+    ];
+    expect(ids(newestDateFirst(txs))).toEqual(["dinner", "lunch", "backdated", "rent"]);
+  });
+
+  it("sorts undated entries last and never reorders its input", () => {
+    const txs = [tx({ id: "undated", date: "" }), tx({ id: "old", date: "2026-06-01" }), tx({ id: "new", date: "2026-06-02" })];
+    expect(ids(newestDateFirst(txs))).toEqual(["new", "old", "undated"]);
+    expect(ids(txs)).toEqual(["undated", "old", "new"]);
+  });
+});
+
+describe("groupByDate", () => {
+  it("makes one group per date, in order, losing nothing", () => {
+    const txs = [
+      tx({ id: "a", date: "2026-06-02" }), tx({ id: "b", date: "2026-06-02" }),
+      tx({ id: "c", date: "2026-06-01" }), tx({ id: "d", date: "" }),
+    ];
+    expect(groupByDate(txs).map((g) => [g.date, ids(g.txs)])).toEqual([
+      ["2026-06-02", ["a", "b"]], ["2026-06-01", ["c"]], ["", ["d"]],
+    ]);
+    expect(groupByDate([])).toEqual([]);
   });
 });

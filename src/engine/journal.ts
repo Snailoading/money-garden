@@ -1,5 +1,5 @@
 /*
- * JOURNAL — searching and filtering ledger entries.
+ * JOURNAL — searching, filtering and ordering ledger entries.
  * Pure — no React, no DOM. Depends only on types.ts.
  *
  * The UI hands us one month of transactions (the ledger never shows more)
@@ -76,3 +76,30 @@ export const matchesFilter = (t: Transaction, f: JournalFilter): boolean => {
 /** Filter a list of transactions; preserves order, never mutates. */
 export const filterTransactions = (txs: Transaction[], f: JournalFilter): Transaction[] =>
   txs.filter((t) => matchesFilter(t, f));
+
+/**
+ * Newest date first; entries of the same day keep the order they came in
+ * (stored order = newest logged first). `sort` is stable, like Python's
+ * `sorted`, but changes the list in place — so sort a copy (`[...txs]`):
+ * the ledger's order is for display, the saved one never moves. ISO dates
+ * compare correctly as plain text; an entry with no date ("") sorts last.
+ */
+export const newestDateFirst = (txs: Transaction[]): Transaction[] =>
+  [...txs].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+
+/** One day of the ledger: its date and that day's entries. */
+export interface LedgerDay {
+  date: string;
+  txs: Transaction[];
+}
+
+/** Split date-sorted entries into days — like Python's itertools.groupby. */
+export const groupByDate = (sorted: Transaction[]): LedgerDay[] => {
+  const days: LedgerDay[] = [];
+  for (const t of sorted) {
+    const last = days[days.length - 1];
+    if (last && last.date === t.date) last.txs.push(t);
+    else days.push({ date: t.date, txs: [t] });
+  }
+  return days;
+};
