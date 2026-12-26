@@ -1,8 +1,9 @@
 /*
- * LOG — the daily driver: add expenses/income, browse and delete this
- * month's ledger.
+ * LOG — the daily driver: add expenses/income, browse this month's ledger.
+ * Rows are for reading; tap one to edit or delete it.
  */
 import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import type { State, Transaction } from "../../engine/types";
 import { CATEGORIES } from "../../engine/types";
 import type { Derived, MonthView } from "../../engine/stats";
@@ -13,7 +14,7 @@ import { groupByDate, isFilterActive, matchesFilter, newestDateFirst, SAVING_LAB
 import { dayHeading, fmt, monthLabel } from "../../engine/format";
 import { C, inputStyle } from "../theme";
 import { useDateDefault, useMediaQuery } from "../hooks";
-import { CardTitle, Empty, Field, isEnterInBox, PencilIcon, XIcon } from "../bits";
+import { CardTitle, Empty, Field, isEnterInBox, XIcon } from "../bits";
 
 /** Rows rendered per "page" of the ledger — more revealed via Show more. */
 const PAGE = 40;
@@ -42,6 +43,13 @@ const KIND_OPTIONS: [FilterKind, string][] = [
   ["goalSaving", "💧 Sent to goals"],
   ["investment", "🌳 Orchard investments"],
 ];
+/** Save / Cancel / Delete in the edit form: as tall as its boxes (40px). */
+const formButton: CSSProperties = {
+  height: 40, padding: "0 11px", borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: "pointer",
+  // Three parts, not `border: …`: callers override just the colour, and React
+  // warns when a shorthand and one of its parts are mixed.
+  borderWidth: 1.5, borderStyle: "solid", borderColor: C.border, background: "transparent",
+};
 /** Kinds whose entries carry a meaningful category (draws do — they're expenses). */
 const CATEGORY_KINDS: FilterKind[] = ["all", "expense", "draw"];
 
@@ -66,13 +74,38 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   const [note, setNote] = useState("");
   const [date, setDate] = useDateDefault(today);
 
-  // Inline editing — one row at a time; opening another pencil swaps rows.
+  // Inline editing — one entry at a time, in place of its row.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [eType, setEType] = useState<"expense" | "income">("expense");
   const [eAmount, setEAmount] = useState("");
   const [eCategory, setECategory] = useState("groceries");
   const [eNote, setENote] = useState("");
   const [eDate, setEDate] = useState("");
+  // The form's boxes as they were when it opened — to tell a touched form.
+  const [openedWith, setOpenedWith] = useState("");
+  const draft = JSON.stringify([eType, eAmount, eCategory, eNote, eDate]);
+  const unsaved = editingId !== null && draft !== openedWith;
+  // Set when another row is tapped while this form has unsaved changes.
+  const [nudged, setNudged] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  const eAmountRef = useRef<HTMLInputElement>(null);
+  // Where keyboard focus goes once the form has closed: an entry's id, or
+  // "title". null = nothing to do (the form wasn't just closed by us).
+  const focusNext = useRef<string | null>(null);
+
+  // Opening, closing and arming all move things under your finger, so the
+  // second half of a double-tap would land on something you never aimed at:
+  // "Income" in the form that just opened, or the armed "Delete?". The list
+  // ignores it: a browser numbers quick repeat clicks in `detail` (2, 3, …),
+  // and since phones may not, also any tap within 0.4s of such a change.
+  // Keyboard presses have detail 0; there it's a held Enter that repeats.
+  const changedAt = useRef(-Infinity);
+  const ignoreStrayClick = (e: MouseEvent) => {
+    if (e.detail > 1 || (e.detail === 1 && performance.now() - changedAt.current < 400)) e.stopPropagation();
+  };
+  const ignoreHeldEnter = (e: KeyboardEvent) => {
+    if (e.key === "Enter" && e.repeat && e.target instanceof HTMLButtonElement) e.preventDefault();
+  };
 
   // Search & filters — the 🔍 morphs into a search pill; everything clears
   // when it collapses, so a narrowed list can never be an invisible mystery.
@@ -116,6 +149,36 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Bring the open form on screen (clear of the phone tab bar) and into focus. */
+  const showForm = () => {
+    // On touch, focusing the Amount would raise the keyboard over a form you
+    // may only want to read or delete from — so focus the form itself.
+    if (coarsePointer) formRef.current?.focus({ preventScroll: true });
+    else eAmountRef.current?.focus({ preventScroll: true });
+    // "nearest": scroll only as far as needed; not at all if it's all visible.
+    // The page's scroll-padding (global.css) keeps it above the tab bar.
+    formRef.current?.scrollIntoView({ block: "nearest" });
+  };
+  // Opening or closing swaps a row for a form, which drops keyboard focus to
+  // the page. So after every swap: into the new form, or back to the entry
+  // (found by id — a new date moves its row), or on to its neighbour.
+  useEffect(() => {
+    if (editingId) return showForm();
+    const target = focusNext.current;
+    focusNext.current = null;
+    if (!target) return;
+    const card = ledgerCardRef.current;
+    const row = card?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(target)}"]`);
+    // Let go of the old box first. A precaution for Safari (Chrome doesn't
+    // need it): focus that code moves on from a text box may count as keyboard
+    // focus, which would leave an outline on the row after a tap.
+    (document.activeElement as HTMLElement | null)?.blur();
+    // The row can be gone (last one deleted, or re-dated to another month).
+    if (row) row.focus();
+    else card?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId]);
+
   const openSearch = () => {
     setSearchOpen(true);
     // autoFocus only fires on mount; the input is always mounted (it animates),
@@ -135,23 +198,44 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   };
 
   // Two-step delete, same idiom as the footer's reset: first tap arms the
-  // row ("Delete?"), auto-reverting after 4s; second tap deletes.
+  // form's button ("Delete?"), auto-reverting after 4s; second tap deletes.
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const confirmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const armDelete = (id: string) => {
+    changedAt.current = performance.now();
     setConfirmDeleteId(id);
     clearTimeout(confirmTimer.current);
     confirmTimer.current = setTimeout(() => setConfirmDeleteId(null), 4000);
   };
 
   const openEdit = (t: Transaction) => {
+    // Another form is open with unsaved changes: don't throw them away, point
+    // at it. (No formRef = its entry is gone, deleted in another tab.)
+    if (unsaved && formRef.current) {
+      changedAt.current = performance.now();
+      setNudged(true);
+      showForm();
+      return;
+    }
+    const type = t.type === "income" ? "income" : "expense";
+    changedAt.current = performance.now();
+    setOpenedWith(JSON.stringify([type, String(t.amount), t.category, t.note, t.date]));
     setConfirmDeleteId(null);
+    setNudged(false);
     setEditingId(t.id);
-    setEType(t.type === "income" ? "income" : "expense");
+    setEType(type);
     setEAmount(String(t.amount));
     setECategory(t.category);
     setENote(t.note);
     setEDate(t.date);
+  };
+  /** Close the form, then put keyboard focus on `next` (an entry's id or "title"). */
+  const closeEdit = (next: string) => {
+    focusNext.current = next;
+    changedAt.current = performance.now();
+    setConfirmDeleteId(null);
+    setNudged(false);
+    setEditingId(null);
   };
   // Linked entries keep their type: saving entries belong to watering flows,
   // goalId/commitmentId entries have side effects a type change would orphan.
@@ -180,7 +264,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
       patch.category = eCategory; // draws/payments keep their type, not their category
     }
     updateTransaction(t.id, patch);
-    setEditingId(null);
+    closeEdit(t.id);
   };
 
   const submit = () => {
@@ -210,10 +294,26 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   // Sorted for display only: newest date first, so a backdated entry lands
   // among its own day's. Sort before slicing, or "Show more" would page
   // through logging order; group after, so a day cut by a page grows in place.
-  const filtered = newestDateFirst(baseTx.filter((t) => t.id === editingId || matchesFilter(t, jf)));
-  const shown = filtered.slice(0, visibleCount);
+  const inScope = baseTx.filter((t) => t.id === editingId || matchesFilter(t, jf));
+  // It stays even when its month leaves the screen (another month, a closed
+  // date search, midnight on the 31st). An untouched one is closed below,
+  // at the next change of month or filter.
+  const strayEdit = inScope.some((t) => t.id === editingId)
+    ? [] : state.transactions.filter((t) => t.id === editingId);
+  const filtered = newestDateFirst([...strayEdit, ...inScope]);
+  // Paging must not swallow it either: always show at least down to it.
+  const editingAt = filtered.findIndex((t) => t.id === editingId); // -1 = none
+  const shown = filtered.slice(0, Math.max(visibleCount, editingAt + 1));
   const hidden = filtered.length - shown.length;
   const filterActive = isFilterActive(jf);
+
+  /** First tap arms, second deletes; focus moves to the next entry down. */
+  const tapDelete = (t: Transaction) => {
+    if (confirmDeleteId !== t.id || !canRemoveTransaction(state, t)) return armDelete(t.id);
+    const next = shown[shown.findIndex((x) => x.id === t.id) + 1];
+    deleteTransaction(t.id);
+    closeEdit(next?.id ?? "title");
+  };
 
   // Rewind Show-more whenever the month or the filter changes — the
   // adjust-state-during-render pattern (no effect, no remount, focus kept).
@@ -222,6 +322,8 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   if (listKey !== prevKey) {
     setPrevKey(listKey);
     setVisibleCount(PAGE);
+    // An untouched form isn't worth carrying to another month.
+    if (strayEdit.length > 0 && !unsaved) setEditingId(null);
   }
 
   return (
@@ -286,7 +388,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
         {/* flexWrap: on narrow screens the open pill drops to its own full-width
             row under the title instead of crushing it — nothing truncates. */}
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
-          <CardTitle style={{ margin: 0, flex: "1 1 auto", minWidth: 0 }}>
+          <CardTitle tabIndex={-1} style={{ margin: 0, flex: "1 1 auto", minWidth: 0 }}>
             {view ? `${monthLabel(view.ym)}'s ledger` : "This month's ledger"}
           </CardTitle>
           {/* Journal-gated, not month-gated: an empty month (say, the 1st of
@@ -324,6 +426,9 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
             </div>
           )}
         </div>
+        {shown.length > 0 && (
+          <div style={{ fontSize: 12.5, color: C.inkSoft, margin: "-6px 0 0" }}>Tap an entry to edit or delete it.</div>
+        )}
         {state.transactions.length === 0 ? (
           <Empty text="Nothing logged yet this month." />
         ) : (
@@ -370,8 +475,8 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
                     // Honest scope: with dates set the search leaves the month
                     // and covers the whole journal — say so, don't imply "of
                     // this month".
-                    ? `${filtered.length} ${filtered.length === 1 ? "entry" : "entries"} across all seasons`
-                    : `${filtered.length} of ${monthTx.length} entries`}
+                    ? `${inScope.length} ${inScope.length === 1 ? "entry" : "entries"} across all seasons`
+                    : `${inScope.length} of ${monthTx.length} entries`}
                 </span>
                 <button className="mg-btn" onClick={clearFilters}
                   style={{ background: "transparent", border: `1.5px solid ${C.border}`, borderRadius: 999, padding: "3px 10px", fontWeight: 700, fontSize: 11.5, color: C.inkSoft, cursor: "pointer" }}>
@@ -381,12 +486,13 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
             )}
             {filterActive && filtered.length === 0 ? (
               <Empty text="No entries match — the ledger's quiet under these filters." cta="Clear filters" onClick={clearFilters} />
-            ) : !filterActive && monthTx.length === 0 ? (
+            ) : filtered.length === 0 ? (
               // The journal has history but this month has nothing — the
               // search pill above still works (dates reach other months).
               <Empty text={view ? "Nothing was logged that month." : "Nothing logged yet this month."} />
             ) : (
-          groupByDate(shown).map((day) => (
+          <div onClickCapture={ignoreStrayClick} onKeyDownCapture={ignoreHeldEnter}>
+          {groupByDate(shown).map((day) => (
           <div key={day.date}>
           <h3 className="mg-day">{dayHeading(day.date, today, dateScoped)}</h3>
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -394,12 +500,39 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
               const cat = CATEGORIES.find((c) => c.id === t.category);
               const sign = t.type === "income" ? "+" : t.type === "saving" ? "→" : "−";
               const color = t.type === "income" ? C.leafDark : t.type === "saving" ? C.marigoldText : C.ink;
+              const title = t.note || (t.type === "saving" ? SAVING_LABEL : cat?.label || "Other");
+              // The heading shows the date; `when` is for the spoken label
+              // below. Journal-wide results can span years — "Jul 15" alone
+              // would be ambiguous, so the year rides along.
+              const when = new Date(t.date + "T12:00").toLocaleDateString("en-US", dateScoped
+                ? { month: "short", day: "numeric", year: "numeric" }
+                : { month: "short", day: "numeric" });
+              // What a screen reader calls this row and its form ("Edit Rent,
+              // −$1,400, Nov 1"). "→" would be read as "right arrow": savings
+              // say "saved", and the arrow the app puts before a watering's
+              // note ("→ Japan trip", "→ Orchard: index fund") is left out.
+              const spokenAmount = t.type === "saving" ? `${fmt(t.amount)} saved` : `${sign}${fmt(t.amount)}`;
+              const entry = `${title.replace(/^→\s*/, "")}, ${spokenAmount}, ${when}`;
               if (t.id === editingId) {
                 const bounds = linkedAmountBounds(state, t);
                 const typed = parseFloat(eAmount);
+                const armed = confirmDeleteId === t.id;
+                const sure = armed && canRemoveTransaction(state, t); // the next tap deletes
                 return (
-                  <li key={t.id} style={{ margin: "4px 0", padding: "12px 10px", borderRadius: 12, background: C.mist, border: `1.5px solid ${C.border}`, display: "grid", gap: 10 }}
-                    onKeyDown={(e) => { if (isEnterInBox(e)) saveEdit(t); if (e.key === "Escape") setEditingId(null); }}>
+                  <li key={t.id}>
+                  <div ref={formRef} className="mg-entry-form" tabIndex={-1} role="group" aria-label={`Edit ${entry}`}
+                    style={{ margin: "4px 0", padding: "12px 10px", borderRadius: 12, background: C.mist, border: `1.5px solid ${C.border}`, display: "grid", gap: 10 }}
+                    onKeyDown={(e) => {
+                      if (isEnterInBox(e) && !e.repeat) {
+                        // Saving moves focus to the entry's row, a button — and
+                        // the rest of this same key press would then press it,
+                        // reopening the form. preventDefault stops it here.
+                        e.preventDefault();
+                        saveEdit(t);
+                      }
+                      if (e.key === "Escape") closeEdit(t.id);
+                    }}
+                    onChange={() => setNudged(false)}>
                     {!typeLocked(t) && (
                       <div style={{ display: "flex", gap: 8 }}>
                         {([["expense", "🧾 Expense"], ["income", "💵 Income"]] as const).map(([v, l]) => (
@@ -412,7 +545,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
                     )}
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
                       <Field label="Amount">
-                        <input className="mg-num" type="number" inputMode="decimal" min="0" step="0.01" value={eAmount} autoFocus
+                        <input className="mg-num" type="number" inputMode="decimal" min="0" step="0.01" value={eAmount} ref={eAmountRef}
                           onChange={(e) => setEAmount(e.target.value)} style={inputStyle} />
                       </Field>
                       {(typeLocked(t) ? t.type === "expense" : eType === "expense") && (
@@ -433,13 +566,13 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
                       <div style={{ fontSize: 12, color: C.inkSoft }}>🥀 The goal this fed has been deleted — editing changes only the ledger.</div>
                     )}
                     {t.goalId && t.type === "saving" && state.goals.some((g) => g.id === t.goalId) && (
-                      <div style={{ fontSize: 12, color: typed < bounds.min ? C.tomato : C.inkSoft }}>
+                      <div style={{ fontSize: 12, color: typed < bounds.min ? C.tomatoText : C.inkSoft }}>
                         💧 Linked to a goal — changing the amount waters or drains it.
                         {bounds.min > 0 && <> Part of it was already drawn, so it can't go below {fmt(bounds.min)} — undo that draw first to go lower.</>}
                       </div>
                     )}
                     {t.goalId && t.type === "expense" && bounds.max !== Infinity && (
-                      <div style={{ fontSize: 12, color: typed > bounds.max ? C.tomato : C.inkSoft }}>
+                      <div style={{ fontSize: 12, color: typed > bounds.max ? C.tomatoText : C.inkSoft }}>
                         🪣 Drawn from a goal — changing the amount adjusts it (up to {fmt(bounds.max)}).
                       </div>
                     )}
@@ -452,91 +585,71 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
                     {t.commitmentId && (
                       <div style={{ fontSize: 12, color: C.inkSoft }}>💸 A commitment payment — deleting it un-does the payment.</div>
                     )}
-                    <div style={{ display: "flex", gap: 8 }}>
+                    {nudged && (
+                      <div role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: C.tomatoText }}>
+                        This entry has unsaved changes. Save or cancel them first.
+                      </div>
+                    )}
+                    {/* The first tap on Delete explains instead of offering
+                        "Delete?": this watering's money was partly drawn since, so
+                        removing it would leave the goal with a phantom balance. */}
+                    {armed && !canRemoveTransaction(state, t) && (
+                      <div role="status" style={{ fontSize: 12.5, fontWeight: 700, color: C.tomatoText }}>
+                        🪣 Partly drawn — undo the draw first
+                      </div>
+                    )}
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                       <button className="mg-btn" onClick={() => saveEdit(t)} disabled={!canSaveFor(t)}
-                        style={{ background: canSaveFor(t) ? C.leaf : C.border, color: C.inkContrast, border: "none", borderRadius: 10, padding: "8px 18px", fontWeight: 700, fontSize: 13, cursor: canSaveFor(t) ? "pointer" : "not-allowed" }}>
+                        style={{ ...formButton, background: canSaveFor(t) ? C.leafDark : "transparent", color: canSaveFor(t) ? C.inkContrast : C.inkSoft, borderColor: canSaveFor(t) ? "transparent" : C.border, cursor: canSaveFor(t) ? "pointer" : "not-allowed" }}>
                         Save
                       </button>
-                      <button className="mg-btn" onClick={() => setEditingId(null)}
-                        style={{ background: "transparent", border: `1.5px solid ${C.border}`, borderRadius: 10, padding: "8px 14px", fontWeight: 600, fontSize: 13, color: C.inkSoft, cursor: "pointer" }}>
+                      <button className="mg-btn" onClick={() => closeEdit(t.id)} style={{ ...formButton, color: C.inkSoft }}>
                         Cancel
                       </button>
+                      {/* Delete sits at the far end, away from Save. */}
+                      {/* One button for both steps, so keyboard focus stays put.
+                          (A double-tap or held Enter isn't a second step:
+                          ignoreStrayClick, ignoreHeldEnter.) */}
+                      <button className="mg-btn" onClick={() => tapDelete(t)}
+                        aria-label={`${sure ? "Really delete" : "Delete"} ${entry}`}
+                        style={{ ...formButton, marginLeft: "auto", ...(sure ? { background: C.tomatoText, borderColor: "transparent", color: C.inkContrast } : { color: C.tomatoText }) }}>
+                        {sure ? "Delete?" : "Delete"}
+                      </button>
                     </div>
+                  </div>
                   </li>
                 );
               }
-              // The row wraps like the header does: when the note block can't
-              // get ~105px beside the amount/actions, those drop to a second
-              // line, right-aligned — nothing truncates on narrow screens.
-              // (105px keeps iPhone-width rows on one line; ~365px and below wrap.)
-              const title = t.note || (t.type === "saving" ? SAVING_LABEL : cat?.label || "Other");
-              // The heading shows the date; `when` is for the spoken label
-              // below. Journal-wide results can span years — "Jul 15" alone
-              // would be ambiguous, so the year rides along.
-              const when = new Date(t.date + "T12:00").toLocaleDateString("en-US", dateScoped
-                ? { month: "short", day: "numeric", year: "numeric" }
-                : { month: "short", day: "numeric" });
-              // What a screen reader calls this row's buttons — every row has
-              // the same ✏️ ✕, so they're named after their entry ("Edit Rent,
-              // −$1,400, Nov 1"). The hover tooltips stay short, like the
-              // vines'. "→" would be read as "right arrow": savings say "saved",
-              // and the arrow the app puts before a watering's note ("→ Japan
-              // trip", "→ Orchard: index fund") is left out.
-              const spokenAmount = t.type === "saving" ? `${fmt(t.amount)} saved` : `${sign}${fmt(t.amount)}`;
-              const entry = `${title.replace(/^→\s*/, "")}, ${spokenAmount}, ${when}`;
+              // Draws say where the money came from — a custom note can hide it
+              // otherwise. filter(Boolean) drops whichever part is missing.
+              const detail = [
+                t.type === "expense" && cat?.label,
+                isDraw(t) && `🌸 from ${state.goals.find((g) => g.id === t.goalId)?.name ?? "a departed goal"}`,
+              ].filter(Boolean).join(" · ");
               return (
-                <li key={t.id} className="mg-row" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "2px 12px", padding: "9px 8px", borderRadius: 10 }}>
-                  <span style={{ fontSize: 20 }}>{t.type === "income" ? "💵" : t.type === "saving" ? "🪴" : cat?.emoji || "🌀"}</span>
-                  <span style={{ flex: "1 1 105px", minWidth: 0 }}>
-                    {/* Long notes reflow onto a second line; the 2-line clamp is a
-                        backstop for pathological cases, not the normal path. */}
-                    <div style={{ fontWeight: 600, fontSize: 14, overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>
-                      {title}
-                    </div>
-                    <div style={{ fontSize: 11.5, color: C.inkSoft }}>
-                      {/* Draws say where the money came from — a custom note can hide it
-                          otherwise. filter(Boolean) drops whichever part is missing. */}
-                      {[
-                        t.type === "expense" && cat?.label,
-                        isDraw(t) && `🌸 from ${state.goals.find((g) => g.id === t.goalId)?.name ?? "a departed goal"}`,
-                      ].filter(Boolean).join(" · ")}
-                    </div>
-                  </span>
-                  {/* No gap: the 32px icon buttons carry their own spacing
-                      around the glyph. Amount margin 1 + 32 + 32 = 65px of
-                      actions, within the 65.4 they took before — any wider
-                      and the 105px note threshold moves, wrapping most rows
-                      at 375px (iPhone SE / mini width). tap-targets guards it. */}
-                  <span style={{ display: "flex", alignItems: "center", flex: "0 0 auto", marginLeft: "auto" }}>
-                    <b className="mg-num" style={{ color, fontSize: 15, marginRight: 1 }}>{sign}{fmt(t.amount)}</b>
-                    <button className="mg-btn mg-icon-btn" onClick={() => openEdit(t)} title="Edit entry" aria-label={`Edit ${entry}`}
-                      style={{ border: "none", background: "transparent", cursor: "pointer", color: C.inkSoft, fontSize: 14, padding: 4 }}><PencilIcon /></button>
-                    {confirmDeleteId === t.id && !canRemoveTransaction(state, t) ? (
-                      // The armed ✕ explains instead of offering Delete?: this
-                      // watering's money was partly drawn since, so removing it
-                      // would leave the goal with a phantom balance later.
-                      // maxWidth lets it wrap to two lines on phones instead
-                      // of running past the card's right edge.
-                      <span role="status" style={{ fontSize: 12, fontWeight: 700, color: C.tomato, maxWidth: 150, textAlign: "right", lineHeight: 1.3 }}>
-                        🪣 Partly drawn — undo the draw first
+                <li key={t.id} className="mg-row" style={{ borderRadius: 10 }}>
+                  {/* aria-label replaces everything inside the button for a
+                      screen reader, so the detail line is attached separately. */}
+                  <button className="mg-entry" data-entry={t.id} onClick={() => openEdit(t)}
+                    aria-label={`Edit ${entry}`} aria-describedby={detail ? `entry-detail-${t.id}` : undefined}>
+                    <span style={{ fontSize: 20 }}>{t.type === "income" ? "💵" : t.type === "saving" ? "🪴" : cat?.emoji || "🌀"}</span>
+                    <span style={{ flex: "1 1 auto", minWidth: 0 }}>
+                      {/* Long notes reflow onto a second line; the 2-line clamp is a
+                          backstop for pathological cases, not the normal path. */}
+                      <span style={{ fontWeight: 600, fontSize: 14, overflow: "hidden", overflowWrap: "anywhere", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>
+                        {title}
                       </span>
-                    ) : confirmDeleteId === t.id ? (
-                      <button className="mg-btn mg-compact" onClick={() => { deleteTransaction(t.id); setConfirmDeleteId(null); }}
-                        title="Really delete this entry" aria-label={`Really delete ${entry}`}
-                        style={{ background: C.tomato, border: "none", borderRadius: 999, padding: "0 10px", fontWeight: 700, fontSize: 12, color: C.inkContrast, cursor: "pointer", whiteSpace: "nowrap" }}>
-                        Delete?
-                      </button>
-                    ) : (
-                      <button className="mg-btn mg-icon-btn" onClick={() => armDelete(t.id)} title="Delete entry" aria-label={`Delete ${entry}`}
-                        style={{ border: "none", background: "transparent", cursor: "pointer", color: C.inkSoft, fontSize: 15, padding: 4 }}><XIcon /></button>
-                    )}
-                  </span>
+                      {detail && <span id={`entry-detail-${t.id}`} style={{ display: "block", fontSize: 11.5, color: C.inkSoft }}>{detail}</span>}
+                    </span>
+                    <b className="mg-num" style={{ color, fontSize: 15, flex: "0 0 auto", whiteSpace: "nowrap" }}>{sign}{fmt(t.amount)}</b>
+                  </button>
                 </li>
               );
             })}
           </ul>
           </div>
-          ))
+          ))}
+          </div>
             )}
             {hidden > 0 && (
               <button className="mg-btn" onClick={() => setVisibleCount((c) => c + PAGE)}

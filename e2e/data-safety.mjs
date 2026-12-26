@@ -204,35 +204,44 @@ try {
     const { page, pageErrors } = await open({ save: seedGarden });
     await tab(page, "Log");
 
-    // DS4: a ledger entry — arm, disarm on its own, then confirm.
-    const coffee = row(page, "Plain coffee");
-    await coffee.getByTitle("Delete entry", { exact: true }).click();
-    check("DS4 entry ✕ only arms (Delete? shown, entry kept)",
-      await coffee.getByTitle("Really delete this entry", { exact: true }).isVisible() &&
+    // DS4: a ledger entry — tap it, then Delete in its form: arm, disarm on
+    // its own, then confirm.
+    const form = page.locator(".mg-entry-form");
+    const del = form.getByRole("button", { name: /^Delete / }), really = form.getByRole("button", { name: /^Really delete / });
+    // A pause after every tap that changes the list, as a person has: for
+    // 0.4s it ignores taps, so a double-tap can't open and then press things.
+    const pause = () => page.waitForTimeout(450);
+    const openEntry = async (note) => { await pause(); await row(page, note).getByRole("button", { name: /^Edit / }).click(); await pause(); };
+    await openEntry("Plain coffee");
+    await del.click();
+    check("DS4 an entry's Delete only arms (Delete? shown, entry kept)",
+      await really.isVisible() && (await really.innerText()) === "Delete?" &&
       (await garden(page)).transactions.some((t) => t.id === "e1"));
-    check("DS4b …and disarms on its own", await until(coffee.getByTitle("Really delete this entry", { exact: true }), "hidden"));
-    await coffee.getByTitle("Delete entry", { exact: true }).click();
-    await coffee.getByTitle("Really delete this entry", { exact: true }).click();
+    check("DS4b …and disarms on its own", await until(really, "hidden") && await del.isVisible());
+    await del.click();
+    await pause(); await really.click();
     await settle(page);
     check("DS4c second tap deletes it", !(await garden(page)).transactions.some((t) => t.id === "e1"));
 
     // DS7: the $100 watering, $70 of it drawn since.
-    const watering = row(page, "→ Japan trip");
-    await watering.getByTitle("Delete entry", { exact: true }).click();
+    const drawnNote = form.getByText("Partly drawn — undo the draw first");
+    await openEntry("→ Japan trip");
+    await del.click();
     check("DS7 a watering whose money was drawn can't be deleted — it says to undo the draw first",
-      await watering.getByText("Partly drawn — undo the draw first").isVisible() &&
-      !(await watering.getByTitle("Really delete this entry", { exact: true }).isVisible()));
+      await drawnNote.isVisible() && !(await really.isVisible()));
+    await pause(); await del.click(); await settle(page, 450); // a second tap must not get through either
     const g0 = await garden(page);
     check("DS7b …and nothing changed", g0.transactions.some((t) => t.id === "w1") && g0.goals.find((g) => g.id === "g1").saved === 30);
     await shot(page, "data-safety-undo-draw-first");
-    await until(watering.getByText("Partly drawn — undo the draw first"), "hidden");
-    const draw = row(page, "Flights deposit");
-    await draw.getByTitle("Delete entry", { exact: true }).click();
-    await draw.getByTitle("Really delete this entry", { exact: true }).click();
+    check("DS7b2 the note clears on its own", await until(drawnNote, "hidden"));
+    await openEntry("Flights deposit");
+    await del.click();
+    await pause(); await really.click();
     await settle(page);
     check("DS7c undoing the draw puts its $70 back in the goal", (await garden(page)).goals.find((g) => g.id === "g1").saved === 100);
-    await watering.getByTitle("Delete entry", { exact: true }).click();
-    await watering.getByTitle("Really delete this entry", { exact: true }).click();
+    await openEntry("→ Japan trip");
+    await del.click();
+    await pause(); await really.click();
     await settle(page);
     const g1 = await garden(page);
     check("DS7d …then the watering deletes, and the goal reverses exactly to $0",

@@ -29,7 +29,7 @@ try {
     await page.getByPlaceholder("0.00").fill("12.50");
     await page.getByPlaceholder("Ramen with Sam").fill("Lunch");
     await page.getByRole("button", { name: "Add expense", exact: true }).click();
-    await page.getByTitle("Edit entry", { exact: true }).click();
+    await page.locator("li.mg-row").getByRole("button", { name: /^Edit / }).click();
     // The open form is the list item holding a Save button.
     const form = page.locator("li").filter({ has: page.getByRole("button", { name: "Save", exact: true }) });
     await form.waitFor();
@@ -102,7 +102,7 @@ try {
     const gone = await closed(form); await settle(page);
     const saved = await stored(page);
     check("Enter on Save saves", gone && saved.amount === 20, show(saved));
-    await page.getByTitle("Edit entry", { exact: true }).click();
+    await page.locator("li.mg-row").getByRole("button", { name: /^Edit / }).click();
     await form.getByLabel("Amount").fill("99");
     await form.getByLabel("Amount").press("Escape");
     const left = await closed(form); await settle(page);

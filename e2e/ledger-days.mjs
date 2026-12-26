@@ -43,7 +43,7 @@ try {
   };
   /** What the ledger shows, top to bottom: "# Today" for a heading, else the entry's title. */
   const ledger = (page) => page.evaluate(() =>
-    [...document.querySelectorAll("main h3, main li.mg-row")].map((el) => el.matches("h3") ? `# ${el.textContent}` : el.children[1].firstElementChild.textContent));
+    [...document.querySelectorAll("main h3, main li.mg-row")].map((el) => el.matches("h3") ? `# ${el.textContent}` : el.querySelector(".mg-entry").children[1].firstElementChild.textContent));
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const storedIds = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("money-garden:state-v1")).transactions.map((t) => t.id));
 
@@ -64,7 +64,7 @@ try {
       same(seen, ["# Today", "Lunch", "Coffee", "# Yesterday", "Weekly shop", "# Sun, Dec 20", "Forgotten bus", "Cinema", "# Tue, Dec 1", "Paycheck"]), seen.join(" | "));
     const texts = await page.locator("li.mg-row").allInnerTexts();
     check("rows no longer repeat the date, and keep their category", texts.length === 6 && texts.every((t) => !/Dec \d/.test(t)) && /Dining out/.test(texts[0]), texts[0].replace(/\s+/g, " "));
-    const label = await page.getByTitle("Edit entry", { exact: true }).first().getAttribute("aria-label");
+    const label = await page.locator("li.mg-row").first().getByRole("button").getAttribute("aria-label");
     check("the spoken label still says the date", label === "Edit Lunch, −$5.00, Dec 22", label);
     await shot(page, "ledger-days");
 
@@ -81,10 +81,11 @@ try {
 
     // A date change moves the entry to its new day.
     const row = page.locator("li.mg-row", { hasText: "Lunch" });
-    await row.getByTitle("Edit entry", { exact: true }).click();
+    await row.getByRole("button", { name: /^Edit / }).click();
     const form = page.locator("li").filter({ has: page.getByRole("button", { name: "Save", exact: true }) });
     await form.getByLabel("Note").fill("Lunch with Mei");
     await form.getByLabel("Date").fill("2026-12-10");
+    await page.waitForTimeout(450); // the list ignores taps for 0.4s after opening (double-taps)
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await form.waitFor({ state: "detached" });
     const moved = await ledger(page); const at = moved.indexOf("# Thu, Dec 10");
@@ -149,7 +150,7 @@ try {
   // 6. An open edit form keeps its typing when a new day appears above it.
   {
     const { ctx, page } = await open([tx("a", "2026-12-20", "Cinema")]);
-    await page.getByTitle("Edit entry", { exact: true }).click();
+    await page.locator("li.mg-row").getByRole("button", { name: /^Edit / }).click();
     const form = page.locator("li").filter({ has: page.getByRole("button", { name: "Save", exact: true }) });
     await form.getByLabel("Note").fill("Half-typed");
     // Mark the actual box: a rebuilt form would hold a new one, unmarked.

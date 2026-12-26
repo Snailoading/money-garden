@@ -19,7 +19,6 @@ import type { ActionEvent, ActionResult } from "../engine/actions";
 import { store } from "./store";
 import { downloadText } from "./download";
 import { Recovery } from "./Recovery";
-import { PencilIcon, XIcon } from "./bits";
 import { createSaveQueue, type SaveQueue, type SetResult, type StorageMode } from "../engine/storage";
 import { useArmed, useMediaQuery, useToday } from "./hooks";
 import { checkPersistentStorage, requestPersistentStorage, storageNote } from "./storageNote";
@@ -866,7 +865,7 @@ export function MoneyGarden() {
               </span>
             )}
             {backup.kind === "due" && backup.lastAt && <>Last backup: {dateWithYear(backup.lastAt)}. </>}
-            Edit a logged entry with its <PencilIcon size={13} inline />, delete with its <XIcon size={13} inline />.
+            Tap a logged entry in the Log to edit or delete it.
           </span>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="mg-btn" onClick={saveBackup}

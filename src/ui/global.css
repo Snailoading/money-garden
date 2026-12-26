@@ -240,7 +240,8 @@ button {
 
 input:focus-visible,
 select:focus-visible,
-button:focus-visible {
+button:focus-visible,
+h2:focus-visible {
   outline: 3px solid var(--marigold);
   outline-offset: 2px;
   border-radius: 8px;
@@ -276,9 +277,8 @@ button:focus-visible {
 
 /* Charts are inspected by press-and-hold on touch, which otherwise selects
    the SVG's <text> (axis/tooltip labels) and pops iOS's callout/magnifier.
-   role="img" is worn by the chart SVGs and by the inline pencil/cross icons
-   in the shed's help line (the art SVGs have no role) — unselectable icons in
-   a sentence are harmless; it never touches selectable body copy. */
+   role="img" is worn by the chart SVGs alone (the art SVGs and icons have no
+   role), so this never touches selectable body copy. */
 svg[role="img"] {
   -webkit-user-select: none;
   user-select: none;
@@ -699,8 +699,37 @@ button.mg-tab {
   font-weight: 700;
   color: var(--ink-soft);
 }
-.mg-row:hover {
-  background: var(--mist);
+/* A mouse only: after a tap, a phone leaves :hover stuck on the row. */
+@media (hover: hover) {
+  .mg-row:hover {
+    background: var(--mist);
+  }
+}
+/* A ledger entry is one button, the whole row wide: emoji, name over
+   category, amount at the right edge. It opens the entry's edit form. */
+.mg-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mg-entry:active {
+  background: var(--border);
+}
+/* Room above and below the open form when it scrolls into view. */
+.mg-entry-form {
+  outline: none;
+  scroll-margin: 10px;
 }
 .mg-btn {
   transition: transform 0.08s ease;

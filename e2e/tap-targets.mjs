@@ -3,8 +3,8 @@
 // (.mg-icon-btn, 32×32) that shows as a tile on hover, its glyph centred;
 // compact in-row buttons ("Delete?", "Log payment") are 32px tall — all
 // without changing the layout: the header keeps its 18px month row, and
-// ✏️ ✕ take no more room beside a ledger amount or in a vine row than before
-// (wider buttons once pushed every phone row onto two lines). And a long
+// ✏️ ✕ take no more room in a vine row than before. A ledger row is one big
+// button instead, and its form's buttons are 40px like its boxes. And a long
 // press on any button never selects its text (user-select: none).
 import { chromium } from "playwright";
 import { spawn, execSync } from "node:child_process";
@@ -113,18 +113,14 @@ try {
     }).filter((v) => v !== null));
     if (width === 760) check("760: vine ✏️ ✕ take no more room (≤ 68.7px)", vines.length >= 3 && vines.every((v) => v <= 68.7), `${vines.join(", ")}px`);
 
-    // Ledger rows wrap when the note can't keep 105px beside the amount and
-    // ✏️ ✕ (by design: a long note or amount does). What must not change is
-    // how much room ✏️ ✕ take beside the amount — 65.4px before the bigger
-    // tap areas. Even +2.6px moved the wrap point and pushed 6 of 11 rows
-    // onto two lines at 375px (iPhone SE / mini); 40px-wide buttons with the
-    // old gaps took 100px and wrapped every phone row.
+    // A ledger row is one button, the whole row wide and comfortably tall:
+    // tapping anywhere on it opens the entry (v0.18.14; before, a ✏️ and a ✕
+    // shared the row with the amount). ledger-tap checks its layout.
     await page.getByRole("button", { name: /Log/ }).first().click();
-    await page.getByTitle("Delete entry", { exact: true }).first().waitFor();
+    await page.locator("li.mg-row").first().waitFor();
     const rows = await page.evaluate(() => [...document.querySelectorAll("li.mg-row")].map((li) => {
-      const amt = li.querySelector("b.mg-num");
-      const group = amt.parentElement.getBoundingClientRect();
-      return { actions: +(group.width - amt.getBoundingClientRect().width).toFixed(1), text: li.textContent.slice(0, 24) };
+      const b = li.querySelector("button").getBoundingClientRect();
+      return { buttons: li.querySelectorAll("button").length, full: Math.abs(b.width - li.getBoundingClientRect().width) < 0.5, h: b.height, text: li.textContent.slice(0, 24) };
     }));
     // Close search only exists with the search open: big enough, and its
     // focus ring (3px outline + 2px offset) fits inside the clipped pill.
@@ -139,14 +135,22 @@ try {
       `${fit.w}×${fit.h} in a ${fit.inner}px pill`);
     await close.click();
 
-    const wide = rows.filter((r) => r.actions > 65.5);
-    check(`${width}: ✏️ ✕ take no more room beside the amount (≤ 65.5px)`, rows.length >= 5 && wide.length === 0,
-      wide.length ? wide.map((r) => `${r.text} ${r.actions}px`).join(" | ") : `${rows.length} rows, max ${Math.max(...rows.map((r) => r.actions))}px`);
+    const odd = rows.filter((r) => r.buttons !== 1 || !r.full || r.h < 44);
+    check(`${width}: a ledger row is one button, the full row wide, ≥ 44px tall`, rows.length >= 5 && odd.length === 0,
+      odd.length ? odd.map((r) => `${r.text} ${JSON.stringify(r)}`).join(" | ") : `${rows.length} rows, lowest ${Math.min(...rows.map((r) => r.h))}px`);
+
+    // The edit form's buttons are as tall as its boxes.
+    await page.locator("li.mg-row button").first().click();
+    const formH = await page.locator(".mg-entry-form").evaluate((f) => [...f.querySelectorAll("button")].filter((b) => /^(Save|Cancel|Delete)$/.test(b.textContent)).map((b) => b.getBoundingClientRect().height));
+    check(`${width}: the edit form's Save, Cancel and Delete are 40px tall`, formH.length === 3 && formH.every((h) => h === 40), formH.join(", "));
+    await page.waitForTimeout(450); // the list ignores taps for 0.4s after opening (double-taps)
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
     // Hovering an icon button shows its square as a tile (the tap area made
     // visible); moving away clears it.
     if (width === 760) {
-      const del = page.getByTitle("Delete entry", { exact: true }).first();
+      await page.getByRole("button", { name: /Budgets/ }).first().click();
+      const del = page.getByLabel(/^Remove Gym/);
       const look = () => del.evaluate((b) => { const cs = getComputedStyle(b); return { bg: cs.backgroundColor, r: cs.borderTopLeftRadius }; });
       await del.hover(); await page.waitForTimeout(150); const on = await look();
       await page.mouse.move(1, 1); await page.waitForTimeout(150); const offTile = await look();
@@ -155,11 +159,10 @@ try {
     }
 
     // Compact in-row buttons are 32px tall: "Log payment", and the "Delete?"
-    // a first tap on ✕ reveals, on every screen (the Garden one was 20px).
+    // a first tap on ✕ reveals, on every screen that has one (the Garden one
+    // was 20px).
     const hOf = (loc) => loc.evaluate((e) => Math.round(e.getBoundingClientRect().height));
     const compact = [];
-    await page.getByTitle("Delete entry", { exact: true }).first().click();
-    compact.push(["Log Delete?", await hOf(page.getByTitle("Really delete this entry", { exact: true }))]);
     await page.getByRole("button", { name: /Budgets/ }).first().click();
     compact.push(["Log payment", await hOf(page.getByRole("button", { name: /Log payment/ }).first())]);
     await page.getByLabel(/^Remove Gym/).click();
@@ -170,7 +173,7 @@ try {
     await page.getByRole("button", { name: /Orchard/ }).first().click();
     await page.getByLabel(/^Remove Retirement/).click();
     compact.push(["holding Delete?", await hOf(page.getByRole("button", { name: /^Really remove Retirement/ }))]);
-    check(`${width}: compact buttons are 32px tall (Log payment, every Delete?)`, compact.length === 5 && compact.every(([, h]) => h === 32),
+    check(`${width}: compact buttons are 32px tall (Log payment, every Delete?)`, compact.length === 4 && compact.every(([, h]) => h === 32),
       compact.map(([n, h]) => `${n} ${h}`).join(", "));
 
     check(`${width}: no page errors`, errs.length === 0, errs.join(" | "));
@@ -225,9 +228,7 @@ try {
         return { dx: ((k[0] + k[1]) / 2 - (t[0] + t[1]) / 2) / s, dy: ((k[2] + k[3]) / 2 - (t[2] + t[3]) / 2) / s, tile: `${(t[1] - t[0] + 1) / s}×${(t[3] - t[2] + 1) / s}` };
       }, [png, r, DSF]);
     };
-    const glyphs = [["Log ✕", page.getByTitle("Delete entry", { exact: true }).first()], ["Log ✏️", page.getByTitle("Edit entry", { exact: true }).first()]];
     const res = [];
-    for (const [n, loc] of glyphs) res.push([n, await offset(loc)]);
     // Close search: inside the open search pill the tile shares the pill's
     // fill (only its outline shows), so the pixel method can't find it.
     // Check the geometry instead — the ✕ exactly centred in its button, and
