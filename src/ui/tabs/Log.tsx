@@ -13,7 +13,7 @@ import { isFilterActive, matchesFilter, SAVING_LABEL } from "../../engine/journa
 import { fmt, monthLabel } from "../../engine/format";
 import { C, inputStyle } from "../theme";
 import { useDateDefault, useMediaQuery } from "../hooks";
-import { CardTitle, Empty, Field, PencilIcon, XIcon } from "../bits";
+import { CardTitle, Empty, Field, isEnterInBox, PencilIcon, XIcon } from "../bits";
 
 /** Rows rendered per "page" of the ledger — more revealed via Show more. */
 const PAGE = 40;
@@ -394,15 +394,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
                 const typed = parseFloat(eAmount);
                 return (
                   <li key={t.id} style={{ margin: "4px 0", padding: "12px 10px", borderRadius: 12, background: C.mist, border: `1.5px solid ${C.border}`, display: "grid", gap: 10 }}
-                    onKeyDown={(e) => {
-                      // Key presses bubble up to this <li> from everything inside
-                      // it, buttons too — Enter on Cancel used to save. So Enter
-                      // saves only from the boxes you type in; on a button it
-                      // presses the button, on a dropdown it's the dropdown's own.
-                      // (`instanceof` = Python's isinstance.)
-                      if (e.key === "Enter" && e.target instanceof HTMLInputElement) saveEdit(t);
-                      if (e.key === "Escape") setEditingId(null);
-                    }}>
+                    onKeyDown={(e) => { if (isEnterInBox(e)) saveEdit(t); if (e.key === "Escape") setEditingId(null); }}>
                     {!typeLocked(t) && (
                       <div style={{ display: "flex", gap: 8 }}>
                         {([["expense", "🧾 Expense"], ["income", "💵 Income"]] as const).map(([v, l]) => (

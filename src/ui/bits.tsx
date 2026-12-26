@@ -1,7 +1,8 @@
 /*
- * Small shared UI pieces: Stat, CardTitle, Empty, Field, PlantMini, PencilIcon, XIcon.
+ * Small shared UI pieces: Stat, CardTitle, Empty, Field, PlantMini, PencilIcon, XIcon —
+ * and isEnterInBox, the edit forms' "Enter saves" rule.
  */
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { C } from "./theme";
 import { Plant } from "./art/Plant";
 
@@ -85,4 +86,16 @@ export function Field({ label, children }: { label: ReactNode; children: ReactNo
 
 export function PlantMini({ progress, bloom }: { progress: number; bloom: string }) {
   return <Plant progress={progress} bloom={bloom} size={100} celebrate={progress >= 1} />;
+}
+
+/**
+ * Was this key press Enter in a box you type in? The edit forms save on
+ * exactly that. They listen on the whole form, and key presses bubble up to
+ * it from everything inside, buttons too — so a plain "Enter saves" also
+ * saved when you pressed Enter on Cancel. On a button Enter should press the
+ * button; on a dropdown it's the dropdown's own. (`instanceof` = Python's
+ * isinstance; a <select> or <button> isn't an HTMLInputElement.)
+ */
+export function isEnterInBox(e: KeyboardEvent): boolean {
+  return e.key === "Enter" && e.target instanceof HTMLInputElement;
 }

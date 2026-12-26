@@ -7,7 +7,7 @@ import type { Goal, State } from "../../engine/types";
 import { CATEGORIES, PLANT_KINDS } from "../../engine/types";
 import { fmt } from "../../engine/format";
 import { C, inputStyle } from "../theme";
-import { CardTitle, Empty, Field, PencilIcon, XIcon } from "../bits";
+import { CardTitle, Empty, Field, isEnterInBox, PencilIcon, XIcon } from "../bits";
 import { Plant } from "../art/Plant";
 
 export function Garden({ state, monthlyExpenses, expensesBasis, addGoal, waterGoal, deleteGoal, updateGoal, drawFromGoal, setupEmergencyFund }: {
@@ -110,7 +110,7 @@ export function Garden({ state, monthlyExpenses, expensesBasis, addGoal, waterGo
   // component identity would change per keystroke and drop input focus.
   const editPanel = (g: Goal) => (
     <section key={g.id} className="mg-card" style={{ padding: 18, display: "grid", gap: 10, background: C.mist }}
-      onKeyDown={(e) => { if (e.key === "Enter") saveEdit(g); if (e.key === "Escape") setEditingId(null); }}>
+      onKeyDown={(e) => { if (isEnterInBox(e)) saveEdit(g); if (e.key === "Escape") setEditingId(null); }}>
       <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: 16 }}>Tend "{g.name}" ✏️</div>
       <Field label="Goal name">
         <input value={eName} maxLength={40} onChange={(e) => setEName(e.target.value)} style={inputStyle} autoFocus />
@@ -145,7 +145,7 @@ export function Garden({ state, monthlyExpenses, expensesBasis, addGoal, waterGo
     const over = a > g.saved;
     return (
       <section key={g.id} className="mg-card" style={{ padding: 18, display: "grid", gap: 10, background: C.mist }}
-        onKeyDown={(e) => { if (e.key === "Enter") doDraw(g); if (e.key === "Escape") setDrawingId(null); }}>
+        onKeyDown={(e) => { if (isEnterInBox(e)) doDraw(g); if (e.key === "Escape") setDrawingId(null); }}>
         <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: 16 }}>Draw from "{g.name}" 🪣</div>
         <div style={{ fontSize: 12.5, color: C.inkSoft }}>
           Logged in your journal and drained from the goal — draws spend the goal's pool, not this month's budget, so it shows up beside your spending as 🌸 rather than inside it. The barrel holds <b className="mg-num" style={{ color: C.ink }}>{fmt(g.saved)}</b>.
@@ -185,7 +185,7 @@ export function Garden({ state, monthlyExpenses, expensesBasis, addGoal, waterGo
   // one-time setup form while target is 0 (the "not set up yet" sentinel).
   const setupCard = (g: Goal) => (
     <section key={g.id} className="mg-card" style={{ padding: 18, display: "grid", gap: 10, background: C.mist }}
-      onKeyDown={(e) => { if (e.key === "Enter") doSetupBarrel(); }}>
+      onKeyDown={(e) => { if (isEnterInBox(e)) doSetupBarrel(); }}>
       <div style={{ display: "grid", gap: 2 }}>
         {/* Plain-words heading first, so the metaphor never obscures what this is. */}
         <CardTitle style={{ margin: 0 }}>Emergency fund</CardTitle>
