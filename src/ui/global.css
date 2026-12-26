@@ -75,6 +75,9 @@
   /* marigold's text shade ("Saved", saving amounts): the same deep
      gold by day; at night marigold itself (light on dark reads fine) */
   --marigold-text: #9f6000;
+  /* tomato's text shade, and the fill under white button text: tomato
+     itself is 3.65:1 on white, this is 5.38; at night tomato itself */
+  --tomato-text: #b8442c;
   /* priority-pill and chip tints */
   --tint-tomato: #fbeae5;
   --tint-amber: #fbf3dc;
@@ -139,6 +142,7 @@
   --ink-contrast: #0d1524;
   --amber: #d9b054;
   --marigold-text: #f5c34d;
+  --tomato-text: #e9705a;
   --tint-tomato: #3b2531;
   --tint-amber: #37301f;
   --tint-leaf: #1c3530;

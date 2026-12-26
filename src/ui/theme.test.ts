@@ -65,6 +65,22 @@ describe("gold text contrast", () => {
   });
 });
 
+describe("tomato text contrast", () => {
+  for (const [theme, block] of [["day", dayBlock], ["night", nightBlock]] as const) {
+    it(`${theme}: --tomato-text is readable as text, and under button text`, () => {
+      const red = value(block, "--tomato-text")!;
+      for (const other of ["--card", "--mist", "--ink-contrast"]) {
+        const ratio = contrast(red, value(block, other)!);
+        expect(ratio, `${theme} --tomato-text with ${other}: ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+
+  it("night tomato text is tomato itself — the night garden looks as before", () => {
+    expect(value(nightBlock, "--tomato-text")).toBe(value(nightBlock, "--tomato"));
+  });
+});
+
 describe("phone tab bar label contrast", () => {
   // The bar is translucent: what's behind it shows through, so its labels'
   // contrast depends on the page. The bar's colour is a straight mix of the
