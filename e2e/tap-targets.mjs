@@ -140,6 +140,7 @@ try {
       odd.length ? odd.map((r) => `${r.text} ${JSON.stringify(r)}`).join(" | ") : `${rows.length} rows, lowest ${Math.min(...rows.map((r) => r.h))}px`);
 
     // The edit form's buttons are as tall as its boxes.
+    await page.waitForTimeout(450); // the list ignores taps for 0.4s after the search closes (double-taps)
     await page.locator("li.mg-row button").first().click();
     const formH = await page.locator(".mg-entry-form").evaluate((f) => [...f.querySelectorAll("button")].filter((b) => /^(Save|Cancel|Delete)$/.test(b.textContent)).map((b) => b.getBoundingClientRect().height));
     check(`${width}: the edit form's Save, Cancel and Delete are 40px tall`, formH.length === 3 && formH.every((h) => h === 40), formH.join(", "));

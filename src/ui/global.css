@@ -699,6 +699,34 @@ button.mg-tab {
   font-weight: 700;
   color: var(--ink-soft);
 }
+/* The ledger's first line while nothing is logged today: "Today nothing
+   logged yet", with the no-spend button at the right edge. On
+   phones under 390px the words wrap, never the button. */
+.mg-today {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 8px 0;
+  font-size: 12.5px;
+  text-wrap: balance;
+  color: var(--ink-soft);
+}
+.mg-today .mg-day {
+  display: inline;
+  margin: 0 4px 0 0;
+  padding: 0;
+}
+/* The Log's Add button: easy to hit with a thumb, its own size on laptops. */
+.mg-add {
+  display: block;
+  width: 100%;
+}
+@media (min-width: 480px) {
+  .mg-add {
+    width: auto;
+  }
+}
 /* A mouse only: after a tap, a phone leaves :hover stuck on the row. */
 @media (hover: hover) {
   .mg-row:hover {

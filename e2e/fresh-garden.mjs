@@ -83,7 +83,8 @@ try {
   {
     const { ctx, page, errs } = await freshPage();
     await page.getByRole("button", { name: "Log", exact: true }).click();
-    await page.getByRole("button", { name: "🌵 Mark a no-spend day", exact: true }).click();
+    await page.waitForTimeout(450); // the list ignores taps for 0.4s after the tab opens (double-taps)
+    await page.getByRole("button", { name: "🌵 No-spend day", exact: true }).click();
     await page.getByText(/^🔥 1$/).waitFor();
     const noSpend = await pill(page);
     check("no-spend day: the real weather and score return", isScored(noSpend), noSpend);

@@ -26,6 +26,7 @@ try {
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", (e) => errs.push(e.message)); page.setDefaultTimeout(5000);
     await page.goto(BASE);
     await page.getByRole("button", { name: "Log", exact: true }).click();
+    await page.waitForTimeout(450); // the list ignores taps for 0.4s after the tab opens (double-taps)
     await page.getByPlaceholder("0.00").fill("12.50");
     await page.getByPlaceholder("Ramen with Sam").fill("Lunch");
     await page.getByRole("button", { name: "Add expense", exact: true }).click();

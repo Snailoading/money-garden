@@ -48,6 +48,7 @@ try {
     }, transactions);
     await page.reload(); await page.evaluate(() => document.fonts.ready);
     await page.getByRole("button", { name: "Log", exact: true }).click();
+    await page.waitForTimeout(450); // the list ignores taps for 0.4s after the tab opens (double-taps)
     await page.locator("li.mg-row").first().waitFor();
     const form = page.locator(".mg-entry-form");
     // One deliberate tap: with a person's pause before it (see tapFast).

@@ -77,6 +77,7 @@ try {
   // text inside for a screen reader, so the category is its description.
   // The label is split on ", " — fine for the sample notes, which have none.
   await page.getByRole("button", { name: "Log", exact: true }).click();
+  await page.waitForTimeout(450); // the list ignores taps for 0.4s after the tab opens (double-taps)
   const rows = await page.locator("li.mg-row").evaluateAll((lis) => lis.map((li) => {
     const b = li.querySelectorAll("button"); const by = b[0]?.getAttribute("aria-describedby");
     return { text: li.textContent, buttons: b.length, edit: b[0]?.getAttribute("aria-label") ?? "", detail: by ? document.getElementById(by)?.textContent ?? "(missing)" : "" };

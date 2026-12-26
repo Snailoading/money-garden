@@ -312,7 +312,7 @@ try {
     b = await focused(page.locator('main input[type="date"]').first()); check("390 touch: a date field keeps the bar", shownFor(b), JSON.stringify(b));
     // A button in the page, not one in the bar: hiding the bar would blur
     // its own focused tab, bring the bar back, and this could never fail.
-    b = await focused(page.getByRole("button", { name: /no-spend day/ })); check("390 touch: a focused button keeps the bar", shownFor(b), JSON.stringify(b));
+    b = await focused(page.getByRole("button", { name: "🧾 Expense", exact: true })); check("390 touch: a focused button keeps the bar", shownFor(b), JSON.stringify(b));
   });
   await scenario("typing no touch", { width: 390 }, async (page) => {
     await tab(page, "Log").click(); await settle(page, 150);

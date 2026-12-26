@@ -38,6 +38,7 @@ try {
     }, transactions);
     await page.reload();
     await page.getByRole("button", { name: "Log", exact: true }).click();
+    await page.waitForTimeout(450); // the list ignores taps for 0.4s after the tab opens (double-taps)
     await page.locator("li.mg-row").first().waitFor();
     return { ctx, page };
   };
@@ -136,14 +137,15 @@ try {
     await ctx.close();
   }
 
-  // 5. Midnight with the ledger open: Today becomes Yesterday by itself.
+  // 5. Midnight with the ledger open: Today becomes Yesterday by itself, and
+  //    the new day gets its own "nothing logged yet" line (no-spend-day suite).
   {
     const { ctx, page } = await open([tx("a", "2026-12-22", "Supper")], "2026-12-22T23:59:30");
     const before = await ledger(page);
     await page.clock.runFor(60_000);
     await page.getByRole("heading", { name: "Yesterday", exact: true }).waitFor().catch(() => {});
     const after = await ledger(page);
-    check("past midnight, Today turns into Yesterday", same(before, ["# Today", "Supper"]) && same(after, ["# Yesterday", "Supper"]), `${before} → ${after}`);
+    check("past midnight, Today turns into Yesterday", same(before, ["# Today", "Supper"]) && same(after, ["# Today", "# Yesterday", "Supper"]), `${before} → ${after}`);
     await ctx.close();
   }
 

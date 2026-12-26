@@ -99,7 +99,9 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   // ignores it: a browser numbers quick repeat clicks in `detail` (2, 3, …),
   // and since phones may not, also any tap within 0.4s of such a change.
   // Keyboard presses have detail 0; there it's a held Enter that repeats.
-  const changedAt = useRef(-Infinity);
+  // Starts at "now", the moment the tab opened: "Log one" on the Overview can
+  // sit right where the 🌵 button appears. (Only the first render's value counts.)
+  const changedAt = useRef(performance.now());
   const ignoreStrayClick = (e: MouseEvent) => {
     if (e.detail > 1 || (e.detail === 1 && performance.now() - changedAt.current < 400)) e.stopPropagation();
   };
@@ -192,6 +194,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
     setQuery(""); setFType("all"); setFCategory("all"); setFFrom(""); setFTo("");
   };
   const closeSearch = () => {
+    changedAt.current = performance.now(); // today's line appears right under the ✕
     clearFilters();
     setShowFilters(false);
     setSearchOpen(false);
@@ -267,6 +270,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
     closeEdit(t.id);
   };
 
+  const canAdd = Boolean(amount && date); // the button's look; submit() has the real rules
   const submit = () => {
     const a = parseFloat(amount);
     if (!a || a <= 0 || !date) return; // "" date = cleared box: no month to file it in
@@ -307,6 +311,26 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   const hidden = filtered.length - shown.length;
   const filterActive = isFilterActive(jf);
 
+  // Today's line, on top of the ledger until today is tended (an entry or a
+  // no-spend day; both set streak.lastDate). An entry re-dated to today doesn't
+  // tend it, but "nothing logged yet" would be untrue then, hence the last test.
+  const todayOpen = !view && !searchOpen && state.streak.lastDate !== today && !monthTx.some((t) => t.date === today);
+  // The tapped button leaves with its line, which would drop keyboard focus to
+  // the page: move it to the ledger's title. The effect has no dependency list,
+  // so it runs after every render: the first one after the tap settles it. If
+  // the line is still there (the save was refused), the tap is forgotten, or it
+  // would pull focus out of a box you're typing in when the line goes later.
+  const noSpendTapped = useRef(false);
+  const tapNoSpend = () => {
+    noSpendTapped.current = true;
+    changedAt.current = performance.now(); // the rows move up under your finger
+    markNoSpend();
+  };
+  useEffect(() => {
+    if (!todayOpen && noSpendTapped.current) ledgerCardRef.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    noSpendTapped.current = false;
+  });
+
   /** First tap arms, second deletes; focus moves to the next entry down. */
   const tapDelete = (t: Transaction) => {
     if (confirmDeleteId !== t.id || !canRemoveTransaction(state, t)) return armDelete(t.id);
@@ -328,8 +352,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <section className="mg-card" style={{ padding: 20 }}>
-        <CardTitle>Log something</CardTitle>
+      <section className="mg-card" aria-label="Log an entry" style={{ padding: 20 }}>
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
           {([["expense", "🧾 Expense"], ["income", "💵 Income"]] as const).map(([v, l]) => (
             <button key={v} className="mg-btn" onClick={() => setType(v)}
@@ -366,19 +389,10 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
             <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} style={inputStyle} />
           </Field>
         </div>
-        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginTop: 14 }}>
-          <button className="mg-btn" onClick={submit} disabled={!amount || !date}
-            style={{ background: amount && date ? C.leaf : C.border, color: C.inkContrast, border: "none", borderRadius: 12, padding: "11px 22px", fontWeight: 700, fontSize: 15, cursor: amount && date ? "pointer" : "not-allowed" }}>
-            {type === "expense" ? "Add expense" : "Add income"}
-          </button>
-          <span style={{ fontSize: 13, color: C.inkSoft }}>
-            Nothing to log?{" "}
-            <button className="mg-btn" onClick={markNoSpend}
-              style={{ background: "transparent", border: `1.5px solid ${C.border}`, borderRadius: 999, padding: "6px 12px", fontWeight: 700, fontSize: 12.5, color: C.inkSoft, cursor: "pointer" }}>
-              🌵 Mark a no-spend day
-            </button>
-          </span>
-        </div>
+        <button className="mg-btn mg-add" onClick={submit} disabled={!canAdd}
+          style={{ marginTop: 14, background: canAdd ? C.leafDark : C.mist, color: canAdd ? C.inkContrast : C.inkSoft, border: `1.5px solid ${canAdd ? "transparent" : C.border}`, borderRadius: 12, padding: "10px 22px", fontWeight: 700, fontSize: 15, cursor: canAdd ? "pointer" : "not-allowed" }}>
+          {type === "expense" ? "Add expense" : "Add income"}
+        </button>
       </section>
 
       {/* mg-search-hold: while searching, the card never gets shorter than the
@@ -428,6 +442,17 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
         </div>
         {shown.length > 0 && (
           <div style={{ fontSize: 12.5, color: C.inkSoft, margin: "-6px 0 0" }}>Tap an entry to edit or delete it.</div>
+        )}
+        {todayOpen && (
+          <div className="mg-today" onClickCapture={ignoreStrayClick}>
+            <div>
+              <h3 className="mg-day">Today</h3> <span>nothing logged yet</span>
+            </div>
+            <button className="mg-btn" onClick={tapNoSpend}
+              style={{ background: "transparent", border: `1.5px solid ${C.border}`, borderRadius: 10, padding: "0 10px", height: 36, flex: "0 0 auto", whiteSpace: "nowrap", fontWeight: 700, fontSize: 12.5, color: C.inkSoft, cursor: "pointer" }}>
+              🌵 No-spend day
+            </button>
+          </div>
         )}
         {state.transactions.length === 0 ? (
           <Empty text="Nothing logged yet this month." />
