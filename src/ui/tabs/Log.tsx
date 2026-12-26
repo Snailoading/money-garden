@@ -394,7 +394,15 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
                 const typed = parseFloat(eAmount);
                 return (
                   <li key={t.id} style={{ margin: "4px 0", padding: "12px 10px", borderRadius: 12, background: C.mist, border: `1.5px solid ${C.border}`, display: "grid", gap: 10 }}
-                    onKeyDown={(e) => { if (e.key === "Enter") saveEdit(t); if (e.key === "Escape") setEditingId(null); }}>
+                    onKeyDown={(e) => {
+                      // Key presses bubble up to this <li> from everything inside
+                      // it, buttons too — Enter on Cancel used to save. So Enter
+                      // saves only from the boxes you type in; on a button it
+                      // presses the button, on a dropdown it's the dropdown's own.
+                      // (`instanceof` = Python's isinstance.)
+                      if (e.key === "Enter" && e.target instanceof HTMLInputElement) saveEdit(t);
+                      if (e.key === "Escape") setEditingId(null);
+                    }}>
                     {!typeLocked(t) && (
                       <div style={{ display: "flex", gap: 8 }}>
                         {([["expense", "🧾 Expense"], ["income", "💵 Income"]] as const).map(([v, l]) => (
