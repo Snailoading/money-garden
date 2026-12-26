@@ -9,8 +9,8 @@ import type { Derived, MonthView } from "../../engine/stats";
 import { isDraw } from "../../engine/stats";
 import { canRemoveTransaction, linkedAmountBounds } from "../../engine/state";
 import type { JournalFilter } from "../../engine/journal";
-import { isFilterActive, matchesFilter, SAVING_LABEL } from "../../engine/journal";
-import { fmt, monthLabel } from "../../engine/format";
+import { groupByDate, isFilterActive, matchesFilter, newestDateFirst, SAVING_LABEL } from "../../engine/journal";
+import { dayHeading, fmt, monthLabel } from "../../engine/format";
 import { C, inputStyle } from "../theme";
 import { useDateDefault, useMediaQuery } from "../hooks";
 import { CardTitle, Empty, Field, isEnterInBox, PencilIcon, XIcon } from "../bits";
@@ -202,13 +202,15 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   // the clearest statement of intent, and intersecting it with the viewed
   // month would silently hide matches from other months — the "invisible
   // mystery" this search was built to never be. With no dates set, the
-  // ledger stays month-scoped exactly as before. Stored order (newest
-  // logged first) matches how the month view already presents entries.
+  // ledger stays month-scoped exactly as before.
   const dateScoped = Boolean(fFrom || fTo);
   const baseTx = dateScoped ? state.transactions : monthTx;
   // The row being edited is pinned into the results even if the filter no
   // longer matches it — typing in search must never swallow an open editor.
-  const filtered = baseTx.filter((t) => t.id === editingId || matchesFilter(t, jf));
+  // Sorted for display only: newest date first, so a backdated entry lands
+  // among its own day's. Sort before slicing, or "Show more" would page
+  // through logging order; group after, so a day cut by a page grows in place.
+  const filtered = newestDateFirst(baseTx.filter((t) => t.id === editingId || matchesFilter(t, jf)));
   const shown = filtered.slice(0, visibleCount);
   const hidden = filtered.length - shown.length;
   const filterActive = isFilterActive(jf);
@@ -384,8 +386,11 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
               // search pill above still works (dates reach other months).
               <Empty text={view ? "Nothing was logged that month." : "Nothing logged yet this month."} />
             ) : (
+          groupByDate(shown).map((day) => (
+          <div key={day.date}>
+          <h3 className="mg-day">{dayHeading(day.date, today, dateScoped)}</h3>
           <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-            {shown.map((t) => {
+            {day.txs.map((t) => {
               const cat = CATEGORIES.find((c) => c.id === t.category);
               const sign = t.type === "income" ? "+" : t.type === "saving" ? "→" : "−";
               const color = t.type === "income" ? C.leafDark : t.type === "saving" ? C.marigoldText : C.ink;
@@ -465,8 +470,9 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
               // line, right-aligned — nothing truncates on narrow screens.
               // (105px keeps iPhone-width rows on one line; ~365px and below wrap.)
               const title = t.note || (t.type === "saving" ? SAVING_LABEL : cat?.label || "Other");
-              // Journal-wide results can span years — "Jul 15" alone would be
-              // ambiguous, so the year rides along.
+              // The heading shows the date; `when` is for the spoken label
+              // below. Journal-wide results can span years — "Jul 15" alone
+              // would be ambiguous, so the year rides along.
               const when = new Date(t.date + "T12:00").toLocaleDateString("en-US", dateScoped
                 ? { month: "short", day: "numeric", year: "numeric" }
                 : { month: "short", day: "numeric" });
@@ -488,10 +494,12 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
                       {title}
                     </div>
                     <div style={{ fontSize: 11.5, color: C.inkSoft }}>
-                      {when}
-                      {t.type === "expense" && cat ? ` · ${cat.label}` : ""}
-                      {/* Draws say where the money came from — a custom note can hide it otherwise. */}
-                      {isDraw(t) ? ` · 🌸 from ${state.goals.find((g) => g.id === t.goalId)?.name ?? "a departed goal"}` : ""}
+                      {/* Draws say where the money came from — a custom note can hide it
+                          otherwise. filter(Boolean) drops whichever part is missing. */}
+                      {[
+                        t.type === "expense" && cat?.label,
+                        isDraw(t) && `🌸 from ${state.goals.find((g) => g.id === t.goalId)?.name ?? "a departed goal"}`,
+                      ].filter(Boolean).join(" · ")}
                     </div>
                   </span>
                   {/* No gap: the 32px icon buttons carry their own spacing
@@ -527,6 +535,8 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
               );
             })}
           </ul>
+          </div>
+          ))
             )}
             {hidden > 0 && (
               <button className="mg-btn" onClick={() => setVisibleCount((c) => c + PAGE)}
