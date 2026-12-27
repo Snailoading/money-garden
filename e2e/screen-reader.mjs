@@ -70,33 +70,37 @@ try {
   }
   check("each tab tapped is the one current tab", wrong.length === 0, wrong.join(" | ") || `${TABS.length} tabs`);
 
-  // Ledger rows: every row has the same ✏️ ✕, so their spoken names carry
-  // the entry ("Edit Rent, −$1,400, Nov 1") — no two rows alike in the
-  // sample garden (two identical entries on one day would rightly match),
-  // each naming its own row's amount; "→" (read "right arrow") never spoken.
+  // Ledger rows: each is one button, named after its entry ("Edit Rent,
+  // −$1,400, Nov 1") — no two rows alike in the sample garden (two identical
+  // entries on one day would rightly match), each naming its own row's
+  // amount; "→" (read "right arrow") never spoken. The name replaces the
+  // text inside for a screen reader, so the category is its description.
   // The label is split on ", " — fine for the sample notes, which have none.
   await page.getByRole("button", { name: "Log", exact: true }).click();
-  const rows = await page.locator("li.mg-row").evaluateAll((lis) => lis.map((li) => ({
-    text: li.textContent,
-    edit: li.querySelector('button[title="Edit entry"]')?.getAttribute("aria-label") ?? "",
-    del: li.querySelector('button[title="Delete entry"]')?.getAttribute("aria-label") ?? "",
-  })));
+  await page.waitForTimeout(450); // the list ignores taps for 0.4s after the tab opens (double-taps)
+  const rows = await page.locator("li.mg-row").evaluateAll((lis) => lis.map((li) => {
+    const b = li.querySelectorAll("button"); const by = b[0]?.getAttribute("aria-describedby");
+    return { text: li.textContent, buttons: b.length, edit: b[0]?.getAttribute("aria-label") ?? "", detail: by ? document.getElementById(by)?.textContent ?? "(missing)" : "" };
+  }));
   const bad = rows.filter((r) => {
     const entry = r.edit.replace(/^Edit /, "");
     const amount = entry.split(", ")[1]?.replace(" saved", "").replace(/^[+−]/, "");
-    return !r.edit.startsWith("Edit ") || r.del !== `Delete ${entry}` || entry.includes("→")
-      || !amount || !r.text.includes(amount) || !r.text.includes(entry.split(", ")[0]);
+    return r.buttons !== 1 || !r.edit.startsWith("Edit ") || entry.includes("→")
+      || !amount || !r.text.includes(amount) || !r.text.includes(entry.split(", ")[0])
+      || (r.edit.includes(", −$") ? !r.detail || !r.text.includes(r.detail) : r.detail !== "");
   });
   const editNames = rows.map((r) => r.edit);
-  check("ledger buttons are named after their entry", rows.length >= 5 && bad.length === 0 && new Set(editNames).size === rows.length
+  check("ledger rows are named after their entry, expenses described by their category", rows.length >= 5 && bad.length === 0 && new Set(editNames).size === rows.length
     && editNames.some((n) => n.includes(" saved, ")) && editNames.some((n) => n.includes(", +$")) && editNames.some((n) => n.includes(", −$")),
-    bad.length ? bad.map((r) => `${r.edit} / ${r.del}`).join(" | ") : `${rows.length} rows, e.g. "${editNames[0]}", "${editNames.find((n) => n.includes("saved"))}"`);
-  // Arming a delete: the confirm button names the same entry.
-  const first = page.locator("li.mg-row").first();
-  const firstEntry = (await first.getByTitle("Edit entry", { exact: true }).getAttribute("aria-label")).replace(/^Edit /, "");
-  await first.getByTitle("Delete entry", { exact: true }).click();
-  const confirm = await first.getByTitle("Really delete this entry", { exact: true }).getAttribute("aria-label");
-  check("armed delete names the same entry", confirm === `Really delete ${firstEntry}`, confirm);
+    bad.length ? bad.map((r) => `${r.edit} / ${r.detail}`).join(" | ") : `${rows.length} rows, e.g. "${editNames[0]}" (${rows[0].detail}), "${editNames.find((n) => n.includes("saved"))}"`);
+  // The open form and its Delete, before and after arming, name the same entry.
+  const firstEntry = editNames[0].replace(/^Edit /, "");
+  await page.locator("li.mg-row").first().getByRole("button").click();
+  const form = page.getByRole("group", { name: `Edit ${firstEntry}`, exact: true });
+  await page.waitForTimeout(450); // the list ignores taps for 0.4s after opening (double-taps)
+  await form.getByRole("button", { name: `Delete ${firstEntry}`, exact: true }).click();
+  const confirm = await form.getByRole("button", { name: /^Really delete / }).getAttribute("aria-label");
+  check("the form and its armed delete name the same entry", confirm === `Really delete ${firstEntry}`, confirm);
   check("no page errors", errs.length === 0, errs.join(" | "));
   await ctx.close();
 

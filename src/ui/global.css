@@ -75,6 +75,9 @@
   /* marigold's text shade ("Saved", saving amounts): the same deep
      gold by day; at night marigold itself (light on dark reads fine) */
   --marigold-text: #9f6000;
+  /* tomato's text shade, and the fill under white button text: tomato
+     itself is 3.65:1 on white, this is 5.38; at night tomato itself */
+  --tomato-text: #b8442c;
   /* priority-pill and chip tints */
   --tint-tomato: #fbeae5;
   --tint-amber: #fbf3dc;
@@ -139,6 +142,7 @@
   --ink-contrast: #0d1524;
   --amber: #d9b054;
   --marigold-text: #f5c34d;
+  --tomato-text: #e9705a;
   --tint-tomato: #3b2531;
   --tint-amber: #37301f;
   --tint-leaf: #1c3530;
@@ -236,7 +240,8 @@ button {
 
 input:focus-visible,
 select:focus-visible,
-button:focus-visible {
+button:focus-visible,
+h2:focus-visible {
   outline: 3px solid var(--marigold);
   outline-offset: 2px;
   border-radius: 8px;
@@ -272,9 +277,8 @@ button:focus-visible {
 
 /* Charts are inspected by press-and-hold on touch, which otherwise selects
    the SVG's <text> (axis/tooltip labels) and pops iOS's callout/magnifier.
-   role="img" is worn by the chart SVGs and by the inline pencil/cross icons
-   in the shed's help line (the art SVGs have no role) — unselectable icons in
-   a sentence are harmless; it never touches selectable body copy. */
+   role="img" is worn by the chart SVGs alone (the art SVGs and icons have no
+   role), so this never touches selectable body copy. */
 svg[role="img"] {
   -webkit-user-select: none;
   user-select: none;
@@ -685,8 +689,75 @@ button.mg-tab {
     backdrop-filter: none;
   }
 }
-.mg-row:hover {
-  background: var(--mist);
+/* The ledger's date headings ("Today", "Sun, Dec 20"): small and quiet,
+   closer to the rows they name than to the day above, and lined up with
+   the rows' 8px inner padding. */
+.mg-day {
+  margin: 0;
+  padding: 12px 8px 2px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+/* The ledger's first line while nothing is logged today: "Today nothing
+   logged yet", with the no-spend button at the right edge. On
+   phones under 390px the words wrap, never the button. */
+.mg-today {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 8px 0;
+  font-size: 12.5px;
+  text-wrap: balance;
+  color: var(--ink-soft);
+}
+.mg-today .mg-day {
+  display: inline;
+  margin: 0 4px 0 0;
+  padding: 0;
+}
+/* The Log's Add button: easy to hit with a thumb, its own size on laptops. */
+.mg-add {
+  display: block;
+  width: 100%;
+}
+@media (min-width: 480px) {
+  .mg-add {
+    width: auto;
+  }
+}
+/* A mouse only: after a tap, a phone leaves :hover stuck on the row. */
+@media (hover: hover) {
+  .mg-row:hover {
+    background: var(--mist);
+  }
+}
+/* A ledger entry is one button, the whole row wide: emoji, name over
+   category, amount at the right edge. It opens the entry's edit form. */
+.mg-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mg-entry:active {
+  background: var(--border);
+}
+/* Room above and below the open form when it scrolls into view. */
+.mg-entry-form {
+  outline: none;
+  scroll-margin: 10px;
 }
 .mg-btn {
   transition: transform 0.08s ease;

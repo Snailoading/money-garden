@@ -5,8 +5,8 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Commitment, Goal, Invest, State, Transaction } from "../engine/types";
-import { BACKUP_META_KEY, DEFAULT_INVEST, STORAGE_KEY, UNREADABLE_KEY_PREFIX } from "../engine/types";
-import { fmt, monthLabel, shortDate, uid } from "../engine/format";
+import { BACKUP_META_KEY, CATEGORIES, DEFAULT_INVEST, STORAGE_KEY, UNREADABLE_KEY_PREFIX } from "../engine/types";
+import { dayHeading, fmt, monthLabel, shortDate, uid } from "../engine/format";
 import { derive, deriveMonthView, nothingLoggedYet, weatherFor } from "../engine/stats";
 import { monthRange } from "../engine/trends";
 import { canRemoveTransaction, deleteGoal as engineDeleteGoal, emptyState, insertGoal, isFreshGarden, linkedAmountBounds, loadSaved, removeTransaction, sampleState, serialize, setupEmergencyFund, updateCommitment, updateGoal, updateTransaction } from "../engine/state";
@@ -19,7 +19,6 @@ import type { ActionEvent, ActionResult } from "../engine/actions";
 import { store } from "./store";
 import { downloadText } from "./download";
 import { Recovery } from "./Recovery";
-import { PencilIcon, XIcon } from "./bits";
 import { createSaveQueue, type SaveQueue, type SetResult, type StorageMode } from "../engine/storage";
 import { useArmed, useMediaQuery, useToday } from "./hooks";
 import { checkPersistentStorage, requestPersistentStorage, storageNote } from "./storageNote";
@@ -66,7 +65,9 @@ export function MoneyGarden() {
     window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
   };
   const goToDraws = () => { setLogPreset("draw"); setTab("log"); };
-  const [toast, setToast] = useState<string | null>(null);
+  // `id` is new for every message, so the same words twice in a row (two equal
+  // coffees) still pop up twice.
+  const [toast, setToast] = useState<{ msg: string; id: number } | null>(null);
   /** The shed's two-step buttons (Start fresh / Replant sample data): one
    * armed at a time, "reset" or "replant". useArmed cancels the pending
    * disarm on every new arm — the old per-button setTimeouts never did, so
@@ -304,7 +305,7 @@ export function MoneyGarden() {
   }
 
   const showToast = (msg: string) => {
-    setToast(msg);
+    setToast((last) => ({ msg, id: (last?.id ?? 0) + 1 }));
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   };
@@ -492,14 +493,20 @@ export function MoneyGarden() {
     }
     return commit(r);
   };
-  const streakToast = (events: ActionEvent[] | null) => {
-    for (const e of events ?? []) {
-      if (e.kind === "streakGrew" && e.count > 1) showToast(`🔥 ${e.count}-day logging streak — keep it growing!`);
-    }
-  };
 
   const addTransaction = (tx: Omit<Transaction, "id">) => {
-    streakToast(commitOrRefuse(actions.logEntry(state, tx, new Date())));
+    const events = commitOrRefuse(actions.logEntry(state, tx, new Date()));
+    if (!events) return; // refused; that has its own message
+    // Always say what was added and under which date: the ledger is in date
+    // order, so a backdated entry can land out of sight.
+    const cat = tx.type === "income" ? { emoji: "💵", label: "Income" } : CATEGORIES.find((c) => c.id === tx.category);
+    const otherYear = tx.date.slice(0, 4) !== today.slice(0, 4);
+    const lines = [`${cat?.emoji ?? "🌀"} ${fmt(tx.amount)} added · ${cat?.label ?? "Other"} · ${dayHeading(tx.date, today, otherYear)}`];
+    // The streak shares the message: a second toast would replace the first.
+    for (const e of events) {
+      if (e.kind === "streakGrew" && e.count > 1) lines.push(`🔥 ${e.count}-day logging streak — keep it growing!`);
+    }
+    showToast(lines.join("\n"));
   };
 
   // removeTransaction/updateTransaction also water/drain a linked goal when
@@ -866,7 +873,7 @@ export function MoneyGarden() {
               </span>
             )}
             {backup.kind === "due" && backup.lastAt && <>Last backup: {dateWithYear(backup.lastAt)}. </>}
-            Edit a logged entry with its <PencilIcon size={13} inline />, delete with its <XIcon size={13} inline />.
+            Tap a logged entry in the Log to edit or delete it.
           </span>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="mg-btn" onClick={saveBackup}
@@ -910,13 +917,23 @@ export function MoneyGarden() {
         </footer>
       </main>
 
+      {/* The outer div is always there: screen readers announce what changes
+          inside a role="status" they already know, and may skip a new one that
+          arrives with its text. The inner box is new for every message (key).
+          Centred by its margins, as wide as its words (up to 90vw). Not with
+          left: 50% + translateX(-50%): that leaves only half the screen for the
+          words, and mg-pop animates `transform` too, so a toast popped in off
+          to the right and then jumped. pre-line keeps a message's line break. */}
+      <div role="status">
       {toast && (
-        <div role="status" style={{
-          position: "fixed", bottom: "calc(22px + var(--tabbar-space, 0px))", left: "50%", transform: "translateX(-50%)",
+        <div key={toast.id} className="mg-toast" style={{
+          whiteSpace: "pre-line", textAlign: "center",
+          position: "fixed", bottom: "calc(22px + var(--tabbar-space, 0px))", left: 0, right: 0, margin: "0 auto", width: "fit-content",
           background: C.ink, color: C.inkContrast, padding: "12px 20px", borderRadius: 14,
-          fontWeight: 600, boxShadow: `0 10px 30px ${C.shadow}`, animation: "mg-pop .25s ease", zIndex: 50, maxWidth: "90vw",
-        }}>{toast}</div>
+          fontWeight: 600, boxShadow: `0 10px 30px ${C.shadow}`, animation: "mg-pop .25s ease", zIndex: 50, maxWidth: "90vw", overflowWrap: "anywhere",
+        }}>{toast.msg}</div>
       )}
+      </div>
 
       {/* ===== one-time install invitation (browser tabs only) =====
           Any dismissal — button, tapping outside, Escape — is permanent. */}

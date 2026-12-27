@@ -9,7 +9,7 @@ import type { Derived, MonthView } from "../../engine/stats";
 import { fmt, MONTH_NAMES, monthLabel, shortDate, todayISO } from "../../engine/format";
 import { commitmentEnded, daysUntil, nextDueWithPayments } from "../../engine/commitments";
 import { C, inputStyle } from "../theme";
-import { CardTitle, Field, PencilIcon, XIcon } from "../bits";
+import { CardTitle, Field, isEnterInBox, PencilIcon, XIcon } from "../bits";
 import { useArmed, useDateDefault } from "../hooks";
 
 export function Budgets({ state, d, view, today, setBudget, addCommitment, deleteCommitment, logCommitmentPayment, updateCommitment }: {
@@ -134,7 +134,7 @@ export function Budgets({ state, d, view, today, setBudget, addCommitment, delet
   // and dropping input focus.
   const commitmentEditPanel = (c: Commitment) => (
     <div key={c.id} style={{ padding: "12px 10px", borderRadius: 12, background: C.mist, border: `1.5px solid ${C.border}`, display: "grid", gap: 10 }}
-      onKeyDown={(e) => { if (e.key === "Enter") saveEditC(c); if (e.key === "Escape") setEditingCId(null); }}>
+      onKeyDown={(e) => { if (isEnterInBox(e)) saveEditC(c); if (e.key === "Escape") setEditingCId(null); }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8 }}>
         <Field label="Name">
           <input value={eName} maxLength={40} onChange={(e) => setEName(e.target.value)} style={inputStyle} autoFocus />

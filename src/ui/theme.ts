@@ -28,6 +28,9 @@ export const C = {
   /** Marigold as TEXT: deep gold by day (marigold is 1.86:1 on white),
    * marigold itself at night. */
   marigoldText: "var(--marigold-text)",
+  /** Tomato as TEXT, or as the fill under inkContrast text: a deeper red by
+   * day (tomato is 3.65:1 on white), tomato itself at night. */
+  tomatoText: "var(--tomato-text)",
   /** Priority-pill and need/want chip tints. */
   tintTomato: "var(--tint-tomato)",
   tintAmber: "var(--tint-amber)",

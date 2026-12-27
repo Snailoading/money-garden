@@ -230,9 +230,9 @@ try {
     check("390: at the page's end the shed's last button sits clear of the bar", shed.clear >= 8, `${shed.clear}px`);
     // a DOM click: a real one would scroll up to the header's button first
     await page.evaluate(() => document.querySelector('button[aria-label^="Switch theme"]').click());
-    await page.getByRole("status").waitFor();
+    await page.locator(".mg-toast").waitFor();
     const t = await page.evaluate(() => ({
-      toastBottom: document.querySelector('[role="status"]').getBoundingClientRect().bottom,
+      toastBottom: document.querySelector(".mg-toast").getBoundingClientRect().bottom,
       barTop: document.querySelector("nav").getBoundingClientRect().top,
     }));
     check("390: a toast sits entirely above the bar", t.toastBottom <= t.barTop, JSON.stringify(t));
@@ -312,7 +312,7 @@ try {
     b = await focused(page.locator('main input[type="date"]').first()); check("390 touch: a date field keeps the bar", shownFor(b), JSON.stringify(b));
     // A button in the page, not one in the bar: hiding the bar would blur
     // its own focused tab, bring the bar back, and this could never fail.
-    b = await focused(page.getByRole("button", { name: /no-spend day/ })); check("390 touch: a focused button keeps the bar", shownFor(b), JSON.stringify(b));
+    b = await focused(page.getByRole("button", { name: "🧾 Expense", exact: true })); check("390 touch: a focused button keeps the bar", shownFor(b), JSON.stringify(b));
   });
   await scenario("typing no touch", { width: 390 }, async (page) => {
     await tab(page, "Log").click(); await settle(page, 150);
