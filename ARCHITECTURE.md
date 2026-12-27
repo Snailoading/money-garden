@@ -57,8 +57,9 @@ leaves on that trunk; the engine could be transplanted into another frontend
 │      └── commitments.ts  deriveCommitments(), nextDueDate(), …         │
 │   trends.ts   monthRange(), monthlyTrends() → Seasons + nav bounds     │
 │   advice.ts   buildAdvice(state, derived) → prioritized Tip[]          │
-│   journal.ts  filterTransactions(), matchesFilter(), isFilterActive()  │
-│               (Log search/filter; depends on types.ts only)            │
+│   journal.ts  filterTransactions(), matchesFilter(), isFilterActive(), │
+│               newestDateFirst(), groupByDate() (the Log's search and   │
+│               date headings; sorting is for display, never saved)      │
 │   actions.ts  the forward money actions, pure: (state, args, now) →    │
 │               { state, events } — logEntry, waterGoal,                 │
 │               drawFromGoal, waterHolding, payCommitment, plans…;       │
@@ -284,6 +285,33 @@ garden-replacing buttons call `showFromTop`, because the tab often doesn't
 change. `e2e/scroll-landings.mjs` covers all three. Readability of the labels over
 anything behind the glass is proven in `theme.test.ts` (worst case black or
 white), and `e2e/tab-bar.mjs` checks the paint really uses those variables.
+
+## The ledger's edit form (since v0.18.14)
+
+A ledger row is one `<button>`; tapping it swaps the row for its edit form,
+inside the same list. `Log.tsx` holds what that swap needs:
+
+- **Focus.** Swapping a row for a form drops keyboard focus to the page, so
+  an effect (code React runs after `editingId` changes) puts it back: into the form when it opens (the
+  form itself on touch, so no keyboard; Amount with a mouse), and to
+  `focusNext` when it closes (the same entry, its neighbour after a delete,
+  or the ledger's title).
+- **Unsaved changes.** `draft` is compared with `openedWith`. A changed form
+  isn't replaced when another row is tapped, and stays in the list when its
+  month or search leaves the screen (`strayEdit`). Switching to another tab
+  still discards it.
+- **Double-taps.** Everything here moves things under your finger, so
+  `changedAt` notes when that happened, and `ignoreStrayClick` drops clicks
+  within 0.4s of it, plus any click the browser itself counts as a repeat. e2e scripts must pause about as long between taps.
+
+`e2e/ledger-tap.mjs`, `ledger-edit`, `ledger-days` and `no-spend-day` cover
+this; `isEnterInBox` (bits.tsx) is the "Enter saves" rule that every edit
+form shares.
+
+Messages (toasts) are a new box each time inside one lasting
+`role="status"` div in `App.tsx`, so screen readers can announce every one. The
+"added" message carries the streak too, because a second toast would replace
+the first.
 
 ## Build targets (both from the same source)
 

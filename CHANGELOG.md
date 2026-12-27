@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.18.14 — 2026-12-26 · *Tend in place* 🌱
+
+### Changed
+
+- **Tap a ledger entry to edit or delete it.** The ✏️ and ✕ on every row
+  are gone, so a row is just the entry: name, category, amount. Tapping it
+  opens the form right there. Delete sits at the far end of that form and
+  still asks twice.
+- **The ledger reads by date.** Entries sit under Today, Yesterday, or
+  "Sun, Dec 20", newest first. A receipt you log late joins its own day
+  instead of landing on top of today's. Only the view is sorted; your
+  saved entries stay as they were.
+- **The no-spend day moved into the ledger.** While nothing is logged
+  today, its first line says so, with a 🌵 No-spend day button beside it.
+- **A shorter form for adding entries.** Its heading is gone, the Add
+  button fills the width on a phone, and you can read it before you've
+  typed an amount.
+
+### Added
+
+- **Every entry you add is confirmed** with its amount, category and
+  date, so you can tell where a late one went. When your streak grows,
+  that's in the same message. On a phone, the keyboard closes so it can't
+  cover the message.
+
+### Fixed
+
+- **Enter on Cancel no longer saves.** In the edit forms for entries,
+  subscriptions, installments and goals, pressing Enter on Cancel saved
+  the changes. In "Draw from this goal" it took the money out. Enter now
+  counts only in a box you type in, or on the button itself.
+- **Half-finished edits are kept.** Tapping another entry's pencil used to
+  throw away what you had typed. Now the open form stays and asks you to
+  save or cancel first. It also stays when you browse to another month or
+  search. Switching to another tab, like Budgets, still discards it.
+- **Double-taps in the ledger do what one tap does.** The second tap can't
+  land on something that has just appeared under your finger.
+- **Pop-up messages appear in the centre.** They slid in from the right
+  and jumped, and used only half of a phone's width.
+
 ## 0.18.13 — 2026-11-24 · *Plain words* 🏷️
 
 ### Changed
