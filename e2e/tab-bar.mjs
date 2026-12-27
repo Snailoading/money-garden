@@ -230,9 +230,9 @@ try {
     check("390: at the page's end the shed's last button sits clear of the bar", shed.clear >= 8, `${shed.clear}px`);
     // a DOM click: a real one would scroll up to the header's button first
     await page.evaluate(() => document.querySelector('button[aria-label^="Switch theme"]').click());
-    await page.getByRole("status").waitFor();
+    await page.locator(".mg-toast").waitFor();
     const t = await page.evaluate(() => ({
-      toastBottom: document.querySelector('[role="status"]').getBoundingClientRect().bottom,
+      toastBottom: document.querySelector(".mg-toast").getBoundingClientRect().bottom,
       barTop: document.querySelector("nav").getBoundingClientRect().top,
     }));
     check("390: a toast sits entirely above the bar", t.toastBottom <= t.barTop, JSON.stringify(t));

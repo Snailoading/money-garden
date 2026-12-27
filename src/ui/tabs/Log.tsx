@@ -276,6 +276,10 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
     if (!a || a <= 0 || !date) return; // "" date = cleared box: no month to file it in
     addTransaction({ type, amount: a, category: type === "income" ? "other" : category, note: note.trim(), date });
     setAmount(""); setNote("");
+    // A phone's keyboard would cover the "added" message, so let it close.
+    // With a mouse, leave focus alone: after Enter you're still in the box,
+    // ready for the next entry.
+    if (coarsePointer) (document.activeElement as HTMLElement | null)?.blur();
   };
 
   const jf: JournalFilter = {
