@@ -83,6 +83,12 @@ export const monthLabel = (ym: string, withYear = false): string => {
   return new Date(y, m - 1, 1).toLocaleDateString("en-US", withYear ? { month: "long", year: "numeric" } : { month: "long" });
 };
 
+/** "Sep 2026" — monthLabel(ym, true) for where the full name doesn't fit. */
+export const shortMonthLabel = (ym: string): string => {
+  const [y, m] = ym.split("-").map(Number);
+  return `${MONTH_NAMES[m - 1]} ${y}`;
+};
+
 /** "Sep 15" — local calendar, consistent with todayISO/monthKey. */
 export const shortDate = (dt: Date): string =>
   `${MONTH_NAMES[dt.getMonth()]} ${dt.getDate()}`;
