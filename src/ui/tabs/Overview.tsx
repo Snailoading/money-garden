@@ -106,9 +106,15 @@ export function Overview({ state, d, view, setIncome, goTo, goToDraws }: {
           <p style={{ margin: "0 0 8px", fontSize: 13, color: C.inkSoft }}>
             {isPast ? "That month's" : "Your"} cumulative spend vs. an even-pace line for a <b className="mg-num">{fmt(src.totalBudget)}</b> monthly budget.
           </p>
-          <div style={{ height: 190 }}>
-            <SvgPace data={src.daily} />
-          </div>
+          {src.daily.length < 2 ? (
+            // The 1st of the month: one day is a dot, not a line, and SvgPace
+            // draws nothing — say so instead of leaving a blank space.
+            <Empty text="Your pace line starts tomorrow. 🌱" />
+          ) : (
+            <div style={{ height: 190 }}>
+              <SvgPace data={src.daily} />
+            </div>
+          )}
         </section>
 
         {/* category donut */}

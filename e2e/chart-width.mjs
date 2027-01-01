@@ -244,6 +244,28 @@ try {
     await ctx.close();
   }
 
+  // The 1st of a month has one day, so no pace line to draw: the card says
+  // so. From the 2nd, and in any past month, the chart is there.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, serviceWorkers: "block", reducedMotion: "reduce" });
+    await ctx.addInitScript(() => {
+      localStorage.setItem("money-garden:theme", "day"); localStorage.setItem("money-garden:install-hint", "muted");
+    });
+    const page = await ctx.newPage(); page.setDefaultTimeout(5000);
+    const line = page.getByText("Your pace line starts tomorrow. 🌱", { exact: true }), pace = page.locator('svg[aria-label^="Cumulative spending"]');
+    const seen = async () => `${await line.count()} line, ${await pace.count()} chart`;
+    await page.clock.setFixedTime(new Date("2026-12-01T12:00:00"));
+    await page.goto(BASE); await page.getByRole("button", { name: "Plant sample data", exact: true }).click();
+    await page.getByText("Saved", { exact: true }).waitFor();
+    check("the 1st: the pace card says its line starts tomorrow", (await seen()) === "1 line, 0 chart", await seen());
+    await page.getByRole("button", { name: "Previous month" }).click(); await page.getByRole("button", { name: "↩ today" }).waitFor();
+    check("the 1st, browsing last month: its full chart", (await seen()) === "0 line, 1 chart", await seen());
+    await page.clock.setFixedTime(new Date("2026-12-02T12:00:00"));
+    await page.reload(); await page.getByText("Saved", { exact: true }).waitFor();
+    check("the 2nd: the chart is back", (await seen()) === "0 line, 1 chart", await seen());
+    await ctx.close();
+  }
+
   // Motion on (no reduced-motion): the entry wipe still plays, but once it
   // has, a resize snaps — the wipe must not replay (it did when the clip's
   // width first followed the chart's width).
