@@ -28,6 +28,9 @@ const SIZES = [
 async function sampleGarden(browser, size) {
   const { name, ...opts } = size;
   const ctx = await browser.newContext({ ...opts, serviceWorkers: "block", acceptDownloads: true });
+  // Not the real date: on the 1st of a month the Overview has no pace chart
+  // and is too short on a laptop to scroll the 100px these checks need.
+  await ctx.clock.setFixedTime(new Date("2026-12-22T12:00:00"));
   await ctx.addInitScript(() => localStorage.setItem("money-garden:install-hint", "muted"));
   const page = await ctx.newPage(); const errs = []; page.on("pageerror", (e) => errs.push(e.message)); page.setDefaultTimeout(5000);
   await page.goto(BASE); await page.getByText("Money Garden", { exact: true }).waitFor();
