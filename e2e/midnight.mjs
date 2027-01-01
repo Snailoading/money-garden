@@ -29,6 +29,7 @@ try {
     return { ctx, page };
   };
   const tab = (page, n) => page.getByRole("button", { name: new RegExp(n) }).first().click();
+  // At 390px the header shows the short month ("OCT 2026", v0.18.15).
   const header = (page) => page.locator("header").innerText();
   const logDate = (page) => page.locator('input[type="date"]').first();
   // The Stat row whose label is exactly "Spent" → its figure (label span's parent div).
@@ -41,12 +42,12 @@ try {
   { const { ctx, page } = await open("2026-10-31T23:59:30+08:00");
     await page.getByRole("button", { name: "Plant sample data", exact: true }).click();
     await page.waitForTimeout(100);
-    check("M1 before midnight: header says October", /October 2026/i.test(await header(page)));
+    check("M1 before midnight: header says October", /Oct 2026/i.test(await header(page)));
     const octSpent = await spent(page);
     check("M1b Overview: October's spending shows", octSpent !== "$0.00", octSpent);
     await page.clock.runFor(60_000); // 23:59:30 → 00:00:30 (+ the 1s margin) — timers fire
     await page.waitForTimeout(100);
-    check("M2 after midnight: header says November (no save needed)", /November 2026/i.test(await header(page)));
+    check("M2 after midnight: header says November (no save needed)", /Nov 2026/i.test(await header(page)));
     check("M2b Overview: November's spending starts at $0 (memo refreshed)", (await spent(page)) === "$0.00", await spent(page));
     check("M2c Overview pace runs through Nov 30", await page.getByText(/a day through Nov 30/).isVisible());
     await shot(page, "midnight-overview");
@@ -90,10 +91,10 @@ try {
     await tab(page, "Log");
     await page.clock.setSystemTime(new Date("2026-11-01T07:30:00+08:00"));
     await page.waitForTimeout(100);
-    check("M4 (control) a clock jump alone fires nothing yet", /October 2026/i.test(await header(page)));
+    check("M4 (control) a clock jump alone fires nothing yet", /Oct 2026/i.test(await header(page)));
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await page.waitForTimeout(100);
-    check("M4b waking the tab brings it to November", /November 2026/i.test(await header(page)));
+    check("M4b waking the tab brings it to November", /Nov 2026/i.test(await header(page)));
     check("M4c …and the Log date to Nov 1", (await logDate(page).inputValue()) === "2026-11-01");
     await ctx.close(); }
 
@@ -102,7 +103,7 @@ try {
     await page.clock.setSystemTime(new Date("2026-11-01T07:30:00+08:00"));
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await page.waitForTimeout(100);
-    check("M5 focusing the window brings it to November", /November 2026/i.test(await header(page)));
+    check("M5 focusing the window brings it to November", /Nov 2026/i.test(await header(page)));
     await ctx.close(); }
 
   // M7 — asleep at midnight with NO wake-up event at all (a laptop whose
@@ -111,9 +112,9 @@ try {
   { const { ctx, page } = await open("2026-10-31T22:00:00+08:00");
     await page.clock.setSystemTime(new Date("2026-11-01T07:30:00+08:00"));
     await page.waitForTimeout(100);
-    check("M7 (control) still October right after the jump", /October 2026/i.test(await header(page)));
+    check("M7 (control) still October right after the jump", /Oct 2026/i.test(await header(page)));
     await page.clock.runFor(61_000); await page.waitForTimeout(100);
-    check("M7b within a minute, November — no event needed", /November 2026/i.test(await header(page)));
+    check("M7b within a minute, November — no event needed", /Nov 2026/i.test(await header(page)));
     await ctx.close(); }
 
   check("M6 no page errors", errors.length === 0, errors.join(" | "));

@@ -6,7 +6,8 @@
 // longer blurb wraps on narrow phones). On phones (< 480px, v0.18.7) the
 // theme toggle isn't a pill: it's a 32px square at the end of the month
 // line, centred on it and lined up with the pills' right edge, and the
-// weather and streak pills share the row.
+// weather and streak pills share a row at the top of the Overview (v0.18.15;
+// compact-header.mjs checks the small pill that replaces them elsewhere).
 import { chromium } from "playwright";
 import { spawn, execSync } from "node:child_process";
 import { SP, DIST, shot } from "./paths.mjs";
@@ -83,9 +84,9 @@ try {
           check(`${tag} toggle: 32px square at the end of the month line`, tg.inLine && tg.w === 32 && tg.h === 32
             && Math.abs(tg.mid - tg.labelMid) <= 0.5 && Math.abs(tg.right - streak.right) <= 0.5,
             `${tg.w}×${tg.h}, centre ${tg.mid.toFixed(1)} vs label ${tg.labelMid.toFixed(1)}, right ${tg.right.toFixed(1)} vs pills ${streak.right.toFixed(1)}`);
-          // Its −7px block margins keep the month line 18px tall (as without
-          // it), so the title below doesn't drop.
-          check(`${tag} month line stays 18px tall with the toggle in it`, tg.lineH === 18, `${tg.lineH}px`);
+          // The line is exactly as tall as its buttons, so the title below
+          // sits at the same height on every tab.
+          check(`${tag} month line is as tall as the toggle in it (32px)`, tg.lineH === 32, `${tg.lineH}px`);
         }
       }
       // The page must still fit the phone — no sideways scroll.

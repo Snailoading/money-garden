@@ -241,10 +241,15 @@ button {
 input:focus-visible,
 select:focus-visible,
 button:focus-visible,
-h2:focus-visible {
+h2:focus-visible,
+.mg-weather-cards:focus-visible {
   outline: 3px solid var(--marigold);
   outline-offset: 2px;
   border-radius: 8px;
+}
+/* follows the cards' own corners */
+.mg-weather-cards:focus-visible {
+  border-radius: 18px;
 }
 
 @keyframes mg-sway {
@@ -299,6 +304,58 @@ svg[role="img"] {
 }
 .mg-num {
   font-variant-numeric: tabular-nums;
+}
+/* The page's spacing. Phones get slimmer margins and padding, so more of the
+   screen is garden. Components read these in inline styles; cards that were
+   18px use min(18px, var(--card-pad)) to follow along. */
+html {
+  --page-x: 20px;
+  --card-pad: 20px;
+  --card-gap: 16px;
+  --hero-pad: 26px;
+}
+.mg-header,
+.mg-main {
+  max-width: 980px;
+  margin: 0 auto;
+}
+.mg-header {
+  padding: 26px var(--page-x) 8px;
+}
+.mg-main {
+  padding: 16px var(--page-x) calc(60px + var(--tabbar-space, 0px));
+}
+@media (max-width: 479px) {
+  html {
+    --page-x: 12px;
+    --card-pad: 16px;
+    --card-gap: 12px;
+    --hero-pad: 16px;
+  }
+  .mg-header {
+    padding-top: 22px;
+    padding-bottom: 0;
+  }
+  .mg-main {
+    padding-top: 10px;
+  }
+}
+/* The phone header's small weather + streak button, as tall as the theme
+   button beside it. */
+.mg-weather-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
 }
 /* The tab row under the header (App.tsx). Selection is read from
    aria-current, so the pill (solid ink here, a tint on the phone bar below)

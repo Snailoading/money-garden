@@ -268,8 +268,8 @@ export function Budgets({ state, d, view, today, setBudget, addCommitment, delet
     c.id === editingCId ? commitmentEditPanel(c) : commitmentRow(c);
 
   return (
-    <div style={{ display: "grid", gap: 16 }}>
-      <section className="mg-card" style={{ padding: 20 }}>
+    <div style={{ display: "grid", gap: "var(--card-gap)" }}>
+      <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
         <CardTitle>Monthly plots</CardTitle>
         <p style={{ margin: "0 0 14px", fontSize: 13.5, color: C.inkSoft }}>
           Each category is a plot of soil with a budget. Green means room to grow, amber means nearly full, red means it's overgrown. Total planned: <b className="mg-num">{fmt(d.totalBudget)}</b>.
@@ -306,7 +306,7 @@ export function Budgets({ state, d, view, today, setBudget, addCommitment, delet
       </section>
 
       {/* ===== vines & trellis: recurring commitments ===== */}
-      <section className="mg-card" style={{ padding: 20 }}>
+      <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
         <CardTitle>Vines &amp; trellis <span style={{ fontWeight: 400, color: C.inkSoft, fontSize: 15 }}>· recurring commitments</span></CardTitle>
         <p style={{ margin: "0 0 12px", fontSize: 13.5, color: C.inkSoft }}>
           🌿 <b>Vines</b> are subscriptions — they keep drinking until you cut them. 🪜 <b>The trellis</b> holds installment plans (tax bills, big purchases paid in steps) that end on their own.

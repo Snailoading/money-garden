@@ -25,8 +25,8 @@ export function Advice({ state, d, showInstallTip, onMuteInstallTip }: {
   const tips = useMemo(() => buildAdvice(state, d), [state, d]);
 
   return (
-    <div style={{ display: "grid", gap: 16 }}>
-      <section className="mg-card" style={{ padding: 20 }}>
+    <div style={{ display: "grid", gap: "var(--card-gap)" }}>
+      <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
         <CardTitle>The gardener's notes 🪴</CardTitle>
         <p style={{ margin: 0, fontSize: 13.5, color: C.inkSoft }}>
           Plain-spoken guidance generated from your actual numbers — classic rules of thumb (emergency fund, 20% savings, 50/30/20, the 4% rule) applied to this month and the long game. General education, not personalized financial advice.
@@ -35,7 +35,7 @@ export function Advice({ state, d, showInstallTip, onMuteInstallTip }: {
       {tips.map((t, i) => {
         const p = prioStyle[t.priority];
         return (
-          <section key={i} className="mg-card" style={{ padding: 18, display: "flex", gap: 14, alignItems: "flex-start", animation: `mg-pop .3s ease ${i * 0.05}s both` }}>
+          <section key={i} className="mg-card" style={{ padding: "min(18px, var(--card-pad))", display: "flex", gap: 14, alignItems: "flex-start", animation: `mg-pop .3s ease ${i * 0.05}s both` }}>
             <div style={{ fontSize: 26, lineHeight: 1 }}>{t.icon}</div>
             <div style={{ flex: 1 }}>
               <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 4 }}>
@@ -52,7 +52,7 @@ export function Advice({ state, d, showInstallTip, onMuteInstallTip }: {
           the one-time overlay was closed hastily. Its ✕ mutes it for good, and
           installed (standalone) launches never see it. */}
       {showInstallTip && (
-        <section className="mg-card" style={{ padding: 18, display: "flex", gap: 14, alignItems: "flex-start" }}>
+        <section className="mg-card" style={{ padding: "min(18px, var(--card-pad))", display: "flex", gap: 14, alignItems: "flex-start" }}>
           <div style={{ fontSize: 26, lineHeight: 1 }}>{isIOS() || isTouchDevice() ? "📲" : "🖥️"}</div>
           <div style={{ flex: 1 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 4 }}>

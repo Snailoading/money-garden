@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Commitment, Goal, Invest, State, Transaction } from "../engine/types";
 import { BACKUP_META_KEY, CATEGORIES, DEFAULT_INVEST, STORAGE_KEY, UNREADABLE_KEY_PREFIX } from "../engine/types";
-import { dayHeading, fmt, monthLabel, shortDate, uid } from "../engine/format";
+import { dayHeading, fmt, monthLabel, shortMonthLabel, shortDate, uid } from "../engine/format";
 import { derive, deriveMonthView, nothingLoggedYet, weatherFor } from "../engine/stats";
 import { monthRange } from "../engine/trends";
 import { canRemoveTransaction, deleteGoal as engineDeleteGoal, emptyState, insertGoal, isFreshGarden, linkedAmountBounds, loadSaved, removeTransaction, sampleState, serialize, setupEmergencyFund, updateCommitment, updateGoal, updateTransaction } from "../engine/state";
@@ -64,6 +64,16 @@ export function MoneyGarden() {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
   };
+  /** Tapping the phone header's weather pill opens the Overview, where the
+   * pill isn't shown: hand its focus to the full weather card, or a keyboard
+   * or screen reader would be left nowhere. */
+  const pillTapped = useRef(false);
+  const weatherCardsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pillTapped.current) return;
+    pillTapped.current = false;
+    weatherCardsRef.current?.focus({ preventScroll: true });
+  }, [tab]);
   const goToDraws = () => { setLogPreset("draw"); setTab("log"); };
   // `id` is new for every message, so the same words twice in a row (two equal
   // coffees) still pop up twice.
@@ -387,6 +397,10 @@ export function MoneyGarden() {
   // line (beside the weather it stretched into a tall pill whenever the
   // weather's blurb wrapped onto two lines).
   const phoneHeader = useMediaQuery("(max-width: 479px)");
+  // The phone's month line also holds the weather pill. Narrower phones get
+  // the short month ("SEP 2026"), and the narrowest drop the weather's word.
+  const shortMonth = useMediaQuery("(max-width: 399px)");
+  const wordlessPill = useMediaQuery("(max-width: 349px)");
 
   /* ---------- derived numbers (engine) ---------- */
   const today = useToday();
@@ -708,18 +722,47 @@ export function MoneyGarden() {
   const weather = weatherFor(derived.health, unjudged);
   // One button, placed by the breakpoint (phoneHeader): a 55px square pill
   // beside the weather on wider screens; on phones a 32px square at the end
-  // of the month line, its −7px block margins keeping that line 18px tall
-  // so the title below doesn't move.
+  // of the month line.
   const themeButton = (
     <button className="mg-btn" onClick={cycleTheme} aria-label="Switch theme (day, night, or auto)"
       title={themeMode === "day" ? "Day garden — tap for night" : themeMode === "night" ? "Night garden — tap for auto" : "Auto: follows the clock, day 7am–7pm — tap for day"}
       style={{ background: C.card, border: `1.5px solid ${C.border}`, padding: 0, lineHeight: 1, cursor: "pointer", flexShrink: 0,
         ...(phoneHeader
-          ? { width: 32, height: 32, borderRadius: 10, fontSize: 16, marginLeft: "auto", marginBlock: -7 }
+          ? { width: 32, height: 32, borderRadius: 10, fontSize: 16 }
           : { width: 55, borderRadius: 18, fontSize: 20 }) }}>
       {themeMode === "day" ? "☀️" : themeMode === "night" ? "🌙" : "🌗"}
     </button>
   );
+  // The full weather and streak cards: in the header on wider screens, at the
+  // top of the Overview on phones.
+  const weatherCards = (
+    <>
+      <div className="mg-card" style={{ padding: "8px 14px", display: "flex", gap: 8, alignItems: "center", ...(phoneHeader && { flexGrow: 1 }) }} title="Garden health — budget pace, saving, and logging habits">
+        <span style={{ fontSize: 22 }}>{weather.icon}</span>
+        <div>
+          {/* Nothing logged: the 55 is a default, not a reading — no score. */}
+          <div style={{ fontWeight: 700, fontSize: 14 }}>{weather.word}{!unjudged && ` · ${derived.health}/100`}</div>
+          <div style={{ fontSize: 11.5, color: C.inkSoft }}>{weather.blurb}</div>
+        </div>
+      </div>
+      <div className="mg-card" style={{ padding: "8px 14px", textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "center" }} title="Days in a row you've logged something">
+        <div style={{ fontWeight: 700, fontSize: 14 }}>🔥 {state.streak.count}</div>
+        <div style={{ fontSize: 11, color: C.inkSoft }}>day streak</div>
+      </div>
+    </>
+  );
+  // Every other tab's stand-in for them on phones: one small pill that opens
+  // the Overview, where the score is. It steps aside for "↩ today" on a past
+  // month: the line can't hold both, and the weather is always today's.
+  const weatherPill = phoneHeader && tab !== "overview" && !viewYm && (
+    <button className="mg-btn mg-weather-pill" onClick={() => { pillTapped.current = true; switchTab("overview"); }}
+      aria-label={`${weather.word}, ${state.streak.count}-day streak. Open the Overview`} title="Your garden's weather and streak. Tap for the Overview">
+      <span>{weather.icon}{!wordlessPill && ` ${weather.word}`}</span>
+      <span>🔥 {state.streak.count}</span>
+    </button>
+  );
+  // Below the notices above a tab: a phone keeps one gap between all cards.
+  const noticeGap = phoneHeader ? "var(--card-gap)" : 18;
   const navBtnStyle = (enabled: boolean) => ({
     border: "none", background: "transparent", cursor: enabled ? "pointer" : "default",
     color: C.inkSoft, fontWeight: 700, fontSize: 18, lineHeight: 1, padding: "0 6px",
@@ -734,7 +777,7 @@ export function MoneyGarden() {
   return (
     <div style={{ minHeight: "100vh", background: C.bg, color: C.ink, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       {/* ===== header ===== */}
-      <header ref={headerRef} style={{ maxWidth: 980, margin: "0 auto", padding: "26px 20px 8px" }}>
+      <header ref={headerRef} className="mg-header">
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           {/* Grows to fill its row so the month line spans the header — on
               phones the theme toggle sits at its far end. (Growth happens
@@ -744,7 +787,7 @@ export function MoneyGarden() {
               <button className="mg-btn mg-icon-btn" onClick={() => canPrev && goToMonth(months[shownIdx - 1])} disabled={!canPrev}
                 aria-label="Previous month" style={navBtnStyle(canPrev)}>‹</button>
               <div style={{ fontSize: 12, letterSpacing: "0.14em", textTransform: "uppercase", color: viewYm ? C.amber : C.inkSoft, fontWeight: 700 }}>
-                {monthLabel(shownYm, true)}
+                {phoneHeader && shortMonth ? shortMonthLabel(shownYm) : monthLabel(shownYm, true)}
               </div>
               <button className="mg-btn mg-icon-btn" onClick={() => canNext && goToMonth(months[shownIdx + 1] ?? currentYm)} disabled={!canNext}
                 aria-label="Next month" style={navBtnStyle(canNext)}>›</button>
@@ -754,37 +797,29 @@ export function MoneyGarden() {
                   ↩ today
                 </button>
               )}
-              {phoneHeader && themeButton}
+              {/* Pushed to the far end of the line by its auto margin. */}
+              {phoneHeader && (
+                <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+                  {weatherPill}
+                  {themeButton}
+                </div>
+              )}
             </div>
-            <h1 style={{ fontFamily: "'Fraunces', serif", fontWeight: 900, fontSize: "clamp(30px, 5vw, 44px)", margin: "2px 0 0", lineHeight: 1.05 }}>
+            <h1 style={{ fontFamily: "'Fraunces', serif", fontWeight: 900, fontSize: phoneHeader ? 28 : "clamp(30px, 5vw, 44px)", margin: phoneHeader ? "6px 0 0" : "2px 0 0", lineHeight: 1.05 }}>
               Money Garden
             </h1>
           </div>
-          {/* stretch: the pills — three on wider screens, two on phones,
-              where the theme toggle sits on the month line — take the
-              tallest one's height (two lines of text: 55px unless the
-              weather blurb wraps); the streak card centers its own content.
-              On wider screens the theme button's width is that usual 55px
-              so it reads as a square — aspect-ratio can't do it: flexbox
+          {/* stretch: the three take the tallest one's height (two lines of
+              text: 55px unless the weather blurb wraps); the streak card
+              centers its own content. The theme button's width is that usual
+              55px so it reads as a square — aspect-ratio can't do it: flexbox
               sizes the width before stretch decides the height. */}
-          {/* On phones the row spans the header and the weather pill takes
-              the slack, so the streak's right edge lines up with the theme
-              toggle above it at the end of the month line. */}
-          <div style={{ display: "flex", gap: 10, alignItems: "stretch", ...(phoneHeader && { flexBasis: "100%" }) }}>
-            {!phoneHeader && themeButton}
-            <div className="mg-card" style={{ padding: "8px 14px", display: "flex", gap: 8, alignItems: "center", ...(phoneHeader && { flexGrow: 1 }) }} title="Garden health — budget pace, saving, and logging habits">
-              <span style={{ fontSize: 22 }}>{weather.icon}</span>
-              <div>
-                {/* Nothing logged: the 55 is a default, not a reading — no score. */}
-                <div style={{ fontWeight: 700, fontSize: 14 }}>{weather.word}{!unjudged && ` · ${derived.health}/100`}</div>
-                <div style={{ fontSize: 11.5, color: C.inkSoft }}>{weather.blurb}</div>
-              </div>
+          {!phoneHeader && (
+            <div style={{ display: "flex", gap: 10, alignItems: "stretch" }}>
+              {themeButton}
+              {weatherCards}
             </div>
-            <div className="mg-card" style={{ padding: "8px 14px", textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "center" }} title="Days in a row you've logged something">
-              <div style={{ fontWeight: 700, fontSize: 14 }}>🔥 {state.streak.count}</div>
-              <div style={{ fontSize: 11, color: C.inkSoft }}>day streak</div>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* tabs — aria-current tells a screen reader which one is selected
@@ -807,16 +842,22 @@ export function MoneyGarden() {
 
       {/* --tabbar-space (global.css) is the phone tab bar's footprint, unset
           on laptops: the shed scrolls clear of the bar, toasts float above it. */}
-      <main ref={mainRef} style={{ maxWidth: 980, margin: "0 auto", padding: "16px 20px calc(60px + var(--tabbar-space, 0px))" }}>
+      <main ref={mainRef} className="mg-main">
         {/* Nothing is being saved: say so where it can't be missed, not
             only in the footer (CLAUDE.md: keep the disclosure visible). */}
         {note?.warn && (
-          <div role="alert" className="mg-card" style={{ padding: "12px 16px", marginBottom: 18, border: `1.5px solid ${C.tomato}`, color: C.tomato, fontWeight: 600, fontSize: 13.5, lineHeight: 1.5 }}>
+          <div role="alert" className="mg-card" style={{ padding: "12px 16px", marginBottom: noticeGap, border: `1.5px solid ${C.tomato}`, color: C.tomato, fontWeight: 600, fontSize: 13.5, lineHeight: 1.5 }}>
             {note.text}
           </div>
         )}
+        {phoneHeader && tab === "overview" && (
+          <div ref={weatherCardsRef} className="mg-weather-cards" tabIndex={-1} role="group" aria-label="Your garden's weather and streak"
+            style={{ display: "flex", gap: 10, alignItems: "stretch", marginBottom: "var(--card-gap)" }}>
+            {weatherCards}
+          </div>
+        )}
         {isEmpty && (
-          <div className="mg-card" style={{ padding: 24, marginBottom: 18, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          <div className="mg-card" style={{ padding: phoneHeader ? "var(--card-pad)" : 24, marginBottom: noticeGap, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div>
               <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: 20 }}>Fresh soil 🌱</div>
               <div style={{ color: C.inkSoft, fontSize: 14 }}>Log your first expense or plant a goal — or explore with sample data first.</div>
@@ -838,7 +879,7 @@ export function MoneyGarden() {
 
         {/* ===== import confirm card ===== */}
         {pendingImport && (
-          <section className="mg-card" style={{ marginTop: 24, padding: 20, border: `1.5px solid ${C.marigold}` }}>
+          <section className="mg-card" style={{ marginTop: 24, padding: "var(--card-pad)", border: `1.5px solid ${C.marigold}` }}>
             <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: 18, marginBottom: 6 }}>Restore from backup? 🏦</div>
             <p style={{ margin: "0 0 6px", fontSize: 13.5, color: C.inkSoft }}>
               This backup contains <b className="mg-num" style={{ color: C.ink }}>{pendingImport.counts.transactions}</b> transactions · <b className="mg-num" style={{ color: C.ink }}>{pendingImport.counts.goals}</b> goals · <b className="mg-num" style={{ color: C.ink }}>{pendingImport.counts.commitments}</b> commitments · <b className="mg-num" style={{ color: C.ink }}>{pendingImport.counts.holdings}</b> holdings{pendingImport.exportedAt ? <> · exported {pendingImport.exportedAt}</> : null}.

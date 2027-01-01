@@ -53,7 +53,7 @@ export function Seasons({ state, today, goToMonth }: {
   } as const);
 
   return (
-    <div style={{ display: "grid", gap: 16 }}>
+    <div style={{ display: "grid", gap: "var(--card-gap)" }}>
       {rangeLen > WINDOW && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
           <button className="mg-btn" style={pagerBtn(canOlder)} disabled={!canOlder}
@@ -70,7 +70,7 @@ export function Seasons({ state, today, goToMonth }: {
         </div>
       )}
       {trends.length < 2 && (
-        <section className="mg-card" style={{ padding: 20 }}>
+        <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
           <CardTitle>The almanac is young 🌱</CardTitle>
           <p style={{ margin: 0, fontSize: 13.5, color: C.inkSoft }}>
             Trends need a little history to tell a story — these charts fill in as the seasons turn. Keep logging and come back next month.
@@ -78,7 +78,7 @@ export function Seasons({ state, today, goToMonth }: {
         </section>
       )}
 
-      <section className="mg-card" style={{ padding: 20 }}>
+      <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
         <CardTitle>The harvest ledger</CardTitle>
         <p style={{ margin: "0 0 8px", fontSize: 13, color: C.inkSoft, display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
           <span>What came in and went out, month by month. Tap a month to wander through it.</span>
@@ -95,7 +95,7 @@ export function Seasons({ state, today, goToMonth }: {
         </div>
       </section>
 
-      <section className="mg-card" style={{ padding: 20 }}>
+      <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
         <CardTitle>Savings rate</CardTitle>
         <p style={{ margin: "0 0 8px", fontSize: 13, color: C.inkSoft }}>
           The slice of income you kept each month — the dashed line is the classic 20% rule of thumb.
@@ -105,7 +105,7 @@ export function Seasons({ state, today, goToMonth }: {
         </div>
       </section>
 
-      <section className="mg-card" style={{ padding: 20 }}>
+      <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
         <CardTitle>Left unplanted</CardTitle>
         <p style={{ margin: "0 0 8px", fontSize: 13, color: C.inkSoft, display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
           <span>What each month left over after spending and saving — dips below the line are months that outgrew their income.</span>
@@ -116,7 +116,7 @@ export function Seasons({ state, today, goToMonth }: {
         </div>
       </section>
 
-      <section className="mg-card" style={{ padding: 20 }}>
+      <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
         <CardTitle>Needs &amp; wants</CardTitle>
         <p style={{ margin: "0 0 8px", fontSize: 13, color: C.inkSoft, display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
           <span>Essentials vs fun, month by month — your 50/30/20 shape over time.</span>

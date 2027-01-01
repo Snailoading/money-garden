@@ -109,7 +109,7 @@ export function Garden({ state, monthlyExpenses, expensesBasis, addGoal, waterGo
   // Render functions, not components: they close over the form state, and a
   // component identity would change per keystroke and drop input focus.
   const editPanel = (g: Goal) => (
-    <section key={g.id} className="mg-card" style={{ padding: 18, display: "grid", gap: 10, background: C.mist }}
+    <section key={g.id} className="mg-card" style={{ padding: "min(18px, var(--card-pad))", display: "grid", gap: 10, background: C.mist }}
       onKeyDown={(e) => { if (isEnterInBox(e)) saveEdit(g); if (e.key === "Escape") setEditingId(null); }}>
       <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: 16 }}>Tend "{g.name}" ✏️</div>
       <Field label="Goal name">
@@ -144,7 +144,7 @@ export function Garden({ state, monthlyExpenses, expensesBasis, addGoal, waterGo
     const canDraw = a > 0 && a <= g.saved;
     const over = a > g.saved;
     return (
-      <section key={g.id} className="mg-card" style={{ padding: 18, display: "grid", gap: 10, background: C.mist }}
+      <section key={g.id} className="mg-card" style={{ padding: "min(18px, var(--card-pad))", display: "grid", gap: 10, background: C.mist }}
         onKeyDown={(e) => { if (isEnterInBox(e)) doDraw(g); if (e.key === "Escape") setDrawingId(null); }}>
         <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: 16 }}>Draw from "{g.name}" 🪣</div>
         <div style={{ fontSize: 12.5, color: C.inkSoft }}>
@@ -184,7 +184,7 @@ export function Garden({ state, monthlyExpenses, expensesBasis, addGoal, waterGo
   // The rain-barrel setup card — the barrel's permanent slot doubles as its
   // one-time setup form while target is 0 (the "not set up yet" sentinel).
   const setupCard = (g: Goal) => (
-    <section key={g.id} className="mg-card" style={{ padding: 18, display: "grid", gap: 10, background: C.mist }}
+    <section key={g.id} className="mg-card" style={{ padding: "min(18px, var(--card-pad))", display: "grid", gap: 10, background: C.mist }}
       onKeyDown={(e) => { if (isEnterInBox(e)) doSetupBarrel(); }}>
       <div style={{ display: "grid", gap: 2 }}>
         {/* Plain-words heading first, so the metaphor never obscures what this is. */}
@@ -216,8 +216,8 @@ export function Garden({ state, monthlyExpenses, expensesBasis, addGoal, waterGo
   );
 
   return (
-    <div style={{ display: "grid", gap: 16 }}>
-      <section className="mg-card" style={{ padding: 20 }}>
+    <div style={{ display: "grid", gap: "var(--card-gap)" }}>
+      <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
         <CardTitle>Plant a goal</CardTitle>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
           <Field label="Goal name">
@@ -246,7 +246,7 @@ export function Garden({ state, monthlyExpenses, expensesBasis, addGoal, waterGo
       </section>
 
       {/* The barrel always exists (engine invariant), so the grid always renders. */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: "var(--card-gap)" }}>
           {state.goals.map((g) => {
             // The un-set-up barrel shows its setup form instead of a plant —
             // it has no edit/draw buttons, so those panels can't open on it.
@@ -264,7 +264,7 @@ export function Garden({ state, monthlyExpenses, expensesBasis, addGoal, waterGo
               }
             };
             return (
-              <section key={g.id} className="mg-card" style={{ padding: 18, display: "grid", justifyItems: "center", textAlign: "center", gap: 6, position: "relative" }}>
+              <section key={g.id} className="mg-card" style={{ padding: "min(18px, var(--card-pad))", display: "grid", justifyItems: "center", textAlign: "center", gap: 6, position: "relative" }}>
                 <div style={{ position: "absolute", top: 10, right: 12, display: "flex", gap: 2, alignItems: "center" }}>
                   <button className="mg-btn mg-icon-btn" onClick={() => openEdit(g)} title="Edit goal" aria-label={`Edit goal ${g.name}`}
                     style={{ border: "none", background: "transparent", color: C.inkSoft, cursor: "pointer", fontSize: 13, padding: 4 }}><PencilIcon /></button>
