@@ -32,16 +32,21 @@ const CHARTS = [
   ...SEASONS,
 ];
 
+// A fixed today, for this script and the page alike. On the 1st of a month the
+// spending pace chart has a single day and isn't drawn, so with the real date
+// the suite failed on every 1st.
+const NOW = new Date("2026-12-22T12:00:00");
+
 // A 13-month garden (so the Seasons window is a full 12): steady income and
 // rent, varied groceries/dining/fun, a deficit month and a 🌸 goal draw.
-const ym = (k) => { const d = new Date(); const p = new Date(d.getFullYear(), d.getMonth() - k, 1); return `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, "0")}`; };
+const ym = (k) => { const d = NOW; const p = new Date(d.getFullYear(), d.getMonth() - k, 1); return `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, "0")}`; };
 const garden12 = (() => {
   const txs = []; let id = 0;
   const tx = (type, amount, category, date, extra = {}) => txs.push({ id: "t" + id++, type, amount, category, note: "", date, ...extra });
   const vary = (k, a, b) => Math.round(a + (((k * 7919) % 97) / 97) * (b - a));
   for (let k = 12; k >= 0; k--) {
     // This month: nothing dated after today.
-    const last = k === 0 ? Math.min(new Date().getDate(), 28) : 28;
+    const last = k === 0 ? Math.min(NOW.getDate(), 28) : 28;
     const d = (day) => `${ym(k)}-${String(Math.min(day, last)).padStart(2, "0")}`;
     tx("income", 4200, "other", d(1));
     tx("expense", 1400, "housing", d(1));
@@ -167,6 +172,7 @@ try {
 
   for (const W of [320, 390, 1280]) {
     const ctx = await browser.newContext({ viewport: { width: W, height: 900 }, serviceWorkers: "block", reducedMotion: "reduce" });
+    await ctx.clock.setFixedTime(NOW);
     await ctx.addInitScript(() => {
       localStorage.setItem("money-garden:theme", "day"); localStorage.setItem("money-garden:install-hint", "muted");
     });
@@ -187,7 +193,7 @@ try {
       await page.locator(`svg[aria-label^="${label}"]`).scrollIntoViewIfNeeded();
       const m = await measure(page, label);
       const gaps = m.xs.slice(1).map((x, i) => x.l - m.xs[i].r);
-      const days = new Date(new Date().getFullYear(), new Date().getMonth(), 0).getDate();
+      const days = new Date(NOW.getFullYear(), NOW.getMonth(), 0).getDate();
       check("320px pace, a full past month: days thinned, apart, last day named",
         m.xs.length >= 4 && gaps.every((g) => g >= 4) && m.xs[m.xs.length - 1].text === String(days) && m.xs[m.xs.length - 1].r <= m.box.r + 0.5,
         `${m.xs.map((x) => x.text).join(" ")} · smallest gap ${Math.min(...gaps).toFixed(1)}px`);
@@ -218,6 +224,7 @@ try {
   // shown carries its year.
   for (const W of [320, 390, 1280]) {
     const ctx = await browser.newContext({ viewport: { width: W, height: 900 }, serviceWorkers: "block", reducedMotion: "reduce" });
+    await ctx.clock.setFixedTime(NOW);
     await ctx.addInitScript((g) => {
       localStorage.setItem("money-garden:theme", "day"); localStorage.setItem("money-garden:install-hint", "muted");
       if (!localStorage.getItem("money-garden:state-v1")) localStorage.setItem("money-garden:state-v1", JSON.stringify(g));
@@ -227,7 +234,7 @@ try {
     for (const chart of SEASONS) {
       const m = await checkChart(page, W, chart, "12mo ");
       const names = m.xs.map((x) => x.text);
-      const newest = MONTHS[new Date().getMonth()];
+      const newest = MONTHS[NOW.getMonth()];
       check(`${W}px 12mo ${chart[0]}: ${W >= 1000 ? "all 12 months named" : "months thinned"}, newest named, first shown has its year`,
         (W >= 1000 ? names.length === 12 : names.length >= 3 && names.length < 12)
           && names[names.length - 1].startsWith(newest) && names[0].includes("’"),
@@ -242,6 +249,7 @@ try {
   // width first followed the chart's width).
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, serviceWorkers: "block" });
+    await ctx.clock.setFixedTime(NOW);
     await ctx.addInitScript(() => {
       localStorage.setItem("money-garden:theme", "day"); localStorage.setItem("money-garden:install-hint", "muted");
     });
