@@ -79,7 +79,8 @@ try {
     });
     check(`${width}: holding ✕ takes no extra width (≤ 22.7px)`, holdX <= 22.7, `${holdX.toFixed(1)}px of layout width`);
 
-    // The header doesn't move: the month row keeps the glyph's 18px height,
+    // The header doesn't move: the month row keeps the glyph's 18px height
+    // (on phones it's 32px since v0.18.15, the height of the buttons in it),
     // and ‹ / the month label sit where they did before the bigger tap areas
     // (measured on v0.18.4: ‹ centred 3px right of the title's left edge,
     // the label 14px right of it).
@@ -96,7 +97,7 @@ try {
       };
     });
     check(`${width}: header month row unmoved`,
-      hdr.row <= 20 && Math.abs(hdr.glyphX - 3) <= 1 && Math.abs(hdr.labelX - 14) <= 1 && Math.abs(hdr.gapL - hdr.gapR) <= 1,
+      (width < 480 ? hdr.row === 32 : hdr.row <= 20) && Math.abs(hdr.glyphX - 3) <= 1 && Math.abs(hdr.labelX - 14) <= 1 && Math.abs(hdr.gapL - hdr.gapR) <= 1,
       `row ${hdr.row}px, ‹ at +${hdr.glyphX}, label at +${hdr.labelX}, ‹/› gaps ${hdr.gapL.toFixed(1)}/${hdr.gapR.toFixed(1)}`);
 
     // Vine rows: where ✏️ ✕ share a line with "Log payment", the pair takes

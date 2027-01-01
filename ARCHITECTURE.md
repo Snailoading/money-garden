@@ -286,6 +286,21 @@ change. `e2e/scroll-landings.mjs` covers all three. Readability of the labels ov
 anything behind the glass is proven in `theme.test.ts` (worst case black or
 white), and `e2e/tab-bar.mjs` checks the paint really uses those variables.
 
+## Phone header and spacing (since v0.18.15)
+
+`App.tsx` builds the weather and streak cards once (`weatherCards`) and places
+them by width: in the header from 480px up, at the top of the Overview's page
+below that. On phones every other tab shows `weatherPill` at the end of the
+month line instead, a button to the Overview. It isn't rendered on a past
+month, where "↩ today" needs the room. Two more breakpoints keep the line from
+wrapping: a short month below 400px, no weather word below 350px. The pill
+disappears when it's tapped, so an effect moves keyboard focus to the cards.
+
+Page margins, card padding and the gaps between cards are CSS variables in
+`global.css` (`--page-x`, `--card-pad`, `--card-gap`, `--hero-pad`), smaller
+below 480px. Use them for a new card instead of a number. `e2e/compact-header.mjs`
+checks both.
+
 ## The ledger's edit form (since v0.18.14)
 
 A ledger row is one `<button>`; tapping it swaps the row for its edit form,

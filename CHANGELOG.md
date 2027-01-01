@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.18.15 — 2027-01-01 · *Clear the path* 🌤️
+
+### Changed
+
+- **A smaller header on phones.** The weather and streak cards took up the
+  top of every tab. They now live on the Overview, and the other tabs show
+  them as a small pill beside the month: "🌤️ Fair 🔥 3". Tap it to open the
+  Overview. Each of those tabs starts 70px higher.
+- **Slimmer margins on phones**, around the page and inside the cards, so
+  more fits on each line.
+- On narrower phones the month is shortened to "DEC 2026", and on the
+  narrowest the pill shows only the weather's picture. Laptops look the
+  same as before.
+
+### Fixed
+
+- **No more blank chart on the 1st of a month.** Spending pace needs two
+  days to draw a line, so on day one it left an empty space. Now it says
+  "Your pace line starts tomorrow."
+
 ## 0.18.14 — 2026-12-26 · *Tend in place* 🌱
 
 ### Changed

@@ -355,8 +355,8 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   }
 
   return (
-    <div style={{ display: "grid", gap: 16 }}>
-      <section className="mg-card" aria-label="Log an entry" style={{ padding: 20 }}>
+    <div style={{ display: "grid", gap: "var(--card-gap)" }}>
+      <section className="mg-card" aria-label="Log an entry" style={{ padding: "var(--card-pad)" }}>
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
           {([["expense", "🧾 Expense"], ["income", "💵 Income"]] as const).map(([v, l]) => (
             <button key={v} className="mg-btn" onClick={() => setType(v)}
@@ -402,7 +402,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
       {/* mg-search-hold: while searching, the card never gets shorter than the
           viewport — otherwise each keystroke's re-filter shrinks the page and
           the browser's scroll clamp makes the card jump under the typist. */}
-      <section ref={ledgerCardRef} className={"mg-card" + (searchOpen ? " mg-search-hold" : "")} style={{ padding: 20 }}>
+      <section ref={ledgerCardRef} className={"mg-card" + (searchOpen ? " mg-search-hold" : "")} style={{ padding: "var(--card-pad)" }}>
         {/* flexWrap: on narrow screens the open pill drops to its own full-width
             row under the title instead of crushing it — nothing truncates. */}
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>

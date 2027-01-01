@@ -31,9 +31,9 @@ export function Overview({ state, d, view, setIncome, goTo, goToDraws }: {
   const leftPerDay = src.left / Math.max(1, src.daysInMonth - new Date().getDate() + 1);
 
   return (
-    <div style={{ display: "grid", gap: 16 }}>
+    <div style={{ display: "grid", gap: "var(--card-gap)" }}>
       {/* hero */}
-      <section className="mg-card" style={{ padding: "26px 26px 0", overflow: "hidden", position: "relative" }}>
+      <section className="mg-card" style={{ padding: "var(--hero-pad) var(--hero-pad) 0", overflow: "hidden", position: "relative" }}>
         <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 18 }}>
           {/* flex-grow 999 vs 1: while the stats share this row, the headline
               absorbs all free space so they keep their compact width on the
@@ -86,7 +86,7 @@ export function Overview({ state, d, view, setIncome, goTo, goToDraws }: {
           </div>
         </div>
         {/* horizon strip */}
-        <svg viewBox="0 0 980 70" preserveAspectRatio="none" style={{ display: "block", width: "calc(100% + 52px)", margin: "14px -26px 0", height: 58 }}>
+        <svg viewBox="0 0 980 70" preserveAspectRatio="none" style={{ display: "block", width: "calc(100% + 2 * var(--hero-pad))", margin: "14px calc(-1 * var(--hero-pad)) 0", height: 58 }}>
           <path d="M0 45 Q 160 20 320 40 T 640 38 T 980 42 L 980 70 L 0 70 Z" opacity="0.22" style={{ fill: C.leaf }} />
           <path d="M0 55 Q 200 35 420 52 T 980 50 L 980 70 L 0 70 Z" opacity="0.3" style={{ fill: C.leafDark }} />
           {/* target > 0 skips the un-set-up barrel (it isn't a plant yet) and
@@ -99,20 +99,26 @@ export function Overview({ state, d, view, setIncome, goTo, goToDraws }: {
         </svg>
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "var(--card-gap)" }}>
         {/* spending pace */}
-        <section className="mg-card" style={{ padding: 20 }}>
+        <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
           <CardTitle>Spending pace</CardTitle>
           <p style={{ margin: "0 0 8px", fontSize: 13, color: C.inkSoft }}>
             {isPast ? "That month's" : "Your"} cumulative spend vs. an even-pace line for a <b className="mg-num">{fmt(src.totalBudget)}</b> monthly budget.
           </p>
-          <div style={{ height: 190 }}>
-            <SvgPace data={src.daily} />
-          </div>
+          {src.daily.length < 2 ? (
+            // The 1st of the month: one day is a dot, not a line, and SvgPace
+            // draws nothing — say so instead of leaving a blank space.
+            <Empty text="Your pace line starts tomorrow. 🌱" />
+          ) : (
+            <div style={{ height: 190 }}>
+              <SvgPace data={src.daily} />
+            </div>
+          )}
         </section>
 
         {/* category donut */}
-        <section className="mg-card" style={{ padding: 20 }}>
+        <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
           <CardTitle>Where it went</CardTitle>
           {donut.length === 0 ? (
             // In a draws-only month, "no expenses" would contradict the 🌸 note below.

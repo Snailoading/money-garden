@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dayHeading, fmt, fmtK, monthKey, msUntilNextDay, shortDate, toLocalISO, todayISO } from "./format";
+import { dayHeading, fmt, fmtK, monthKey, msUntilNextDay, shortDate, shortMonthLabel, toLocalISO, todayISO } from "./format";
 
 describe("local calendar dates (timezone fix)", () => {
   it("stamps just-after-midnight with the local date, not UTC's", () => {
@@ -36,6 +36,12 @@ describe("display formatting", () => {
 
   it("renders short local dates", () => {
     expect(shortDate(new Date(2026, 8, 15))).toBe("Sep 15");
+  });
+
+  it("renders a short month with its year", () => {
+    expect(shortMonthLabel("2026-09")).toBe("Sep 2026");
+    expect(shortMonthLabel("2027-01")).toBe("Jan 2027");
+    expect(shortMonthLabel("2026-12")).toBe("Dec 2026");
   });
 });
 

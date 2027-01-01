@@ -65,9 +65,9 @@ export function Orchard({ state, d, setInvest, addHolding, updateHolding, delete
     f.portfolio > 0 ? "A young sapling" : "Bare soil — nothing planted yet";
 
   return (
-    <div style={{ display: "grid", gap: 16 }}>
+    <div style={{ display: "grid", gap: "var(--card-gap)" }}>
       {/* ---- the freedom tree ---- */}
-      <section className="mg-card" style={{ padding: 20 }}>
+      <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
         <div style={{ display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap" }}>
           <OrchardTree progress={f.progress} coast={f.coastReached} fired={f.progress >= 1} size={140} />
           <div style={{ flex: 1, minWidth: 240 }}>
@@ -126,7 +126,7 @@ export function Orchard({ state, d, setInvest, addHolding, updateHolding, delete
       </section>
 
       {/* ---- the long view ---- */}
-      <section className="mg-card" style={{ padding: 20 }}>
+      <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
         <CardTitle>The long view</CardTitle>
         <p style={{ margin: "0 0 8px", fontSize: 13.5, color: C.inkSoft }}>
           Your portfolio compounding at {f.ret}%/year with {fmt(f.monthly)}/month added (your regular DCA). The shaded band is the same plan in slower or kinder markets ({f.retLo}%–{f.retHi}%/year) — so the freedom date reads as a window, not a promise. The dotted line is the freedom number.
@@ -136,9 +136,9 @@ export function Orchard({ state, d, setInvest, addHolding, updateHolding, delete
         </div>
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "var(--card-gap)" }}>
         {/* ---- growing conditions ---- */}
-        <section className="mg-card" style={{ padding: 20 }}>
+        <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
           <CardTitle>Growing conditions</CardTitle>
           <div style={{ display: "grid", gap: 10 }}>
             <Field label="Birth year (your age keeps itself current from this)">
@@ -197,7 +197,7 @@ export function Orchard({ state, d, setInvest, addHolding, updateHolding, delete
         </section>
 
         {/* ---- trees in the orchard ---- */}
-        <section className="mg-card" style={{ padding: 20 }}>
+        <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
           <CardTitle>Trees in the orchard <span className="mg-num" style={{ fontWeight: 400, color: C.inkSoft, fontSize: 15 }}>· {fmt(f.portfolio)}</span></CardTitle>
           <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
             {(inv.holdings || []).length === 0 && (
