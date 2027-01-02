@@ -598,8 +598,11 @@ export function MoneyGarden() {
 
   // Engine-guarded: deleting the permanent barrel is a silent no-op there.
   const deleteGoal = (id: string) => setStateSafe(engineDeleteGoal(state, id));
-  // The boxes hand us text; the engine takes numbers (NaN → 0 there).
-  const setBudget = (catId: string, v: string) => commitOrRefuse(actions.setBudget(state, catId, Number(v)));
+  const setBudget = (catId: string, v: number) => {
+    const label = CATEGORIES.find((c) => c.id === catId)?.label;
+    if (commitOrRefuse(actions.setBudget(state, catId, v))) showToast(`✏️ ${label} budget updated`);
+  };
+  // The income box hands us text; the engine takes a number (NaN → 0 there).
   const setIncome = (v: string) => commitOrRefuse(actions.setIncome(state, Number(v)));
 
   // The orchard (engine actions: updateInvest, addHolding, revalueHolding,
