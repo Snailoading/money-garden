@@ -70,7 +70,8 @@ try {
       await page.evaluate((t) => localStorage.setItem("money-garden:state-v1", t), text);
       await page.reload(); await button(page, f.tab).click();
     };
-    const openAndType = async () => { await f.open(page, item); await form.getByLabel(f.box).fill(f.value); };
+    // The pause: a list ignores taps for 0.4s after its tab opens (double-taps).
+    const openAndType = async () => { await page.waitForTimeout(450); await f.open(page, item); await form.getByLabel(f.box).fill(f.value); };
 
     await openAndType();
     await button(form, "Cancel").press("Enter");

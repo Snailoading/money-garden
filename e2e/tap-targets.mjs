@@ -2,9 +2,9 @@
 // minimum; every icon-only button (‹ › ✏️ ✕) is a square tap area
 // (.mg-icon-btn, 32×32) that shows as a tile on hover, its glyph centred;
 // compact in-row buttons ("Delete?", "Log payment") are 32px tall — all
-// without changing the layout: the header keeps its 18px month row, and
-// ✏️ ✕ take no more room in a vine row than before. A ledger row is one big
-// button instead, and its form's buttons are 40px like its boxes. And a long
+// without changing the layout: the header keeps its 18px month row. Rows you
+// tap to edit (ledger, budgets, subscriptions, holdings) are one big button
+// instead, and the form's buttons are 40px like its boxes. And a long
 // press on any button never selects its text (user-select: none).
 import { chromium } from "playwright";
 import { spawn, execSync } from "node:child_process";
@@ -60,7 +60,7 @@ try {
     // (bigger would clip its focus ring inside the search pill).
     const sideFor = (c) => (/^(Previous|Next) month$/.test(c.name) ? 24 : c.name === "Close search" ? 26 : 32);
     const off = icons.filter((c) => c.w < sideFor(c) || c.h < sideFor(c) || c.w !== c.h);
-    // ‹ › on every tab, ✏️ ✕ in the Log, vines, goals, holdings, the Advice tip.
+    // ‹ › on every tab, ✏️ ✕ on the goals, and the Advice tip's ✕.
     check(`${width}: icon buttons are 32×32 squares (header ‹ › 24×24)`, icons.length >= 20 && off.length === 0,
       off.length ? off.map((c) => `${c.tab}:"${c.name}" ${c.w}×${c.h}`).join(", ") : `${icons.length} icon buttons`);
     check(`${width}: the Advice install tip's ✕ was measured`, all.some((c) => c.tab === "Advice" && c.name === "Don't show this again"));
@@ -71,14 +71,6 @@ try {
       const cs = getComputedStyle(b); return b.getBoundingClientRect().width + parseFloat(cs.marginLeft) + parseFloat(cs.marginRight);
     });
     check(`${width}: Advice tip ✕ takes no extra width`, tipX <= 20, `${tipX.toFixed(1)}px of layout width`);
-    // The holding ✕ too: its old glyph took 22.7px of the row; a full 32px
-    // pushed it onto its own line at 414px (iPhone XR/11) where it fit before.
-    await page.getByRole("button", { name: /Orchard/ }).first().click();
-    const holdX = await page.getByLabel(/^Remove Retirement/).evaluate((b) => {
-      const cs = getComputedStyle(b); return b.getBoundingClientRect().width + parseFloat(cs.marginLeft) + parseFloat(cs.marginRight);
-    });
-    check(`${width}: holding ✕ takes no extra width (≤ 22.7px)`, holdX <= 22.7, `${holdX.toFixed(1)}px of layout width`);
-
     // The header doesn't move: the month row keeps the glyph's 18px height
     // (on phones it's 32px since v0.18.15, the height of the buttons in it),
     // and ‹ / the month label sit where they did before the bigger tap areas
@@ -100,19 +92,17 @@ try {
       (width < 480 ? hdr.row === 32 : hdr.row <= 20) && Math.abs(hdr.glyphX - 3) <= 1 && Math.abs(hdr.labelX - 14) <= 1 && Math.abs(hdr.gapL - hdr.gapR) <= 1,
       `row ${hdr.row}px, ‹ at +${hdr.glyphX}, label at +${hdr.labelX}, ‹/› gaps ${hdr.gapL.toFixed(1)}/${hdr.gapR.toFixed(1)}`);
 
-    // Vine rows: where ✏️ ✕ share a line with "Log payment", the pair takes
-    // the room it did before (10 gap + 26 + 10 + 22.7 = 68.7px), so the name
-    // and details beside it don't reflow (a wider pair wrapped "next Nov 20";
-    // even +0.3px wrapped rows at single widths).
-    await page.getByRole("button", { name: /Budgets/ }).first().click();
-    await page.getByRole("button", { name: /^Remove / }).first().waitFor();
-    const vines = await page.evaluate(() => [...document.querySelectorAll('[aria-label^="Remove "]')].map((x) => {
-      const pay = [...x.closest(".mg-row").querySelectorAll("button")].find((b) => b.textContent.includes("Log payment"));
-      if (!pay) return null;
-      const p = pay.getBoundingClientRect(), r = x.getBoundingClientRect();
-      return Math.abs(p.top + p.height / 2 - (r.top + r.height / 2)) < 4 ? +(r.right - p.right).toFixed(1) : null; // same line only
-    }).filter((v) => v !== null));
-    if (width === 760) check("760: vine ✏️ ✕ take no more room (≤ 68.7px)", vines.length >= 3 && vines.every((v) => v <= 68.7), `${vines.join(", ")}px`);
+    // A budget, a subscription and a holding are each one big button too
+    // (row-edit checks what tapping them does).
+    for (const [tab, name, n] of [["Budgets", /^Edit .* budget$/, 10], ["Budgets", /^Edit (?!.* budget$)/, 3], ["Orchard", /^Edit /, 2]]) {
+      await page.getByRole("button", { name: new RegExp(tab) }).first().click();
+      const sizes = await page.getByRole("button", { name }).evaluateAll((bs) => bs.map((b) => {
+        const r = b.getBoundingClientRect(), list = b.closest("section").getBoundingClientRect();
+        return { h: Math.round(r.height), wide: r.width > list.width - 48 };
+      }));
+      check(`${width}: ${tab} rows (${name.source.includes("?!") ? "subscriptions" : n === 10 ? "budgets" : "holdings"}) are the full row wide, ≥ 44px tall`,
+        sizes.length >= n && sizes.every((z) => z.wide && z.h >= 44), `${sizes.length} rows, lowest ${Math.min(...sizes.map((z) => z.h))}px`);
+    }
 
     // A ledger row is one button, the whole row wide and comfortably tall:
     // tapping anywhere on it opens the entry (v0.18.14; before, a ✏️ and a ✕
@@ -151,8 +141,8 @@ try {
     // Hovering an icon button shows its square as a tile (the tap area made
     // visible); moving away clears it.
     if (width === 760) {
-      await page.getByRole("button", { name: /Budgets/ }).first().click();
-      const del = page.getByLabel(/^Remove Gym/);
+      await page.getByRole("button", { name: /Garden/ }).first().click();
+      const del = page.getByLabel(/^Remove goal Japan/);
       const look = () => del.evaluate((b) => { const cs = getComputedStyle(b); return { bg: cs.backgroundColor, r: cs.borderTopLeftRadius }; });
       await del.hover(); await page.waitForTimeout(150); const on = await look();
       await page.mouse.move(1, 1); await page.waitForTimeout(150); const offTile = await look();
@@ -161,21 +151,15 @@ try {
     }
 
     // Compact in-row buttons are 32px tall: "Log payment", and the "Delete?"
-    // a first tap on ✕ reveals, on every screen that has one (the Garden one
-    // was 20px).
+    // a first tap on a goal's ✕ reveals (it was 20px).
     const hOf = (loc) => loc.evaluate((e) => Math.round(e.getBoundingClientRect().height));
     const compact = [];
     await page.getByRole("button", { name: /Budgets/ }).first().click();
     compact.push(["Log payment", await hOf(page.getByRole("button", { name: /Log payment/ }).first())]);
-    await page.getByLabel(/^Remove Gym/).click();
-    compact.push(["vine Delete?", await hOf(page.getByRole("button", { name: /^Really remove Gym/ }))]);
     await page.getByRole("button", { name: /Garden/ }).first().click();
     await page.getByLabel(/^Remove goal Japan/).click();
     compact.push(["goal Delete?", await hOf(page.getByRole("button", { name: /^Really delete goal Japan/ }))]);
-    await page.getByRole("button", { name: /Orchard/ }).first().click();
-    await page.getByLabel(/^Remove Retirement/).click();
-    compact.push(["holding Delete?", await hOf(page.getByRole("button", { name: /^Really remove Retirement/ }))]);
-    check(`${width}: compact buttons are 32px tall (Log payment, every Delete?)`, compact.length === 4 && compact.every(([, h]) => h === 32),
+    check(`${width}: compact buttons are 32px tall (Log payment, a goal's Delete?)`, compact.length === 2 && compact.every(([, h]) => h === 32),
       compact.map(([n, h]) => `${n} ${h}`).join(", "));
 
     check(`${width}: no page errors`, errs.length === 0, errs.join(" | "));
@@ -247,12 +231,8 @@ try {
       `centre ${geo.dx.toFixed(2)},${geo.dy.toFixed(2)} · gaps ${geo.gaps.map((g) => g.toFixed(2)).join("/")}px`);
     await page.getByRole("button", { name: /Advice/ }).first().click();
     res.push(["Advice tip ✕", await offset(page.getByRole("button", { name: "Don't show this again" }))]);
-    await page.getByRole("button", { name: /Budgets/ }).first().click();
-    res.push(["vine ✏️", await offset(page.getByLabel(/^Edit Gym/))], ["vine ✕", await offset(page.getByLabel(/^Remove Gym/))]);
     await page.getByRole("button", { name: /Garden/ }).first().click();
     res.push(["goal ✏️", await offset(page.getByLabel(/^Edit goal Japan/))], ["goal ✕", await offset(page.getByLabel(/^Remove goal Japan/))]);
-    await page.getByRole("button", { name: /Orchard/ }).first().click();
-    res.push(["holding ✕", await offset(page.getByLabel(/^Remove Retirement/))]);
     const bad = res.filter(([, o]) => Math.abs(o.dx) > 0.25 || Math.abs(o.dy) > 0.25 || o.tile !== "32×32");
     check(`${DSF}×: icons centred in their hover tiles (≤ 0.25px)`, bad.length === 0,
       res.map(([n, o]) => `${n} ${o.dx.toFixed(2)},${o.dy.toFixed(2)} (tile ${o.tile})`).join(" · "));
