@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { State, Transaction } from "./types";
 import { emptyState, removeTransaction, sampleState } from "./state";
-import { addCommitment, addHolding, drawFromGoal, logEntry, markNoSpendDay, payCommitment, removeCommitment, removeHolding, revalueHolding, setBudget, setIncome, updateInvest, waterGoal, waterHolding } from "./actions";
+import { addCommitment, addHolding, drawFromGoal, editHolding, logEntry, markNoSpendDay, payCommitment, removeCommitment, removeHolding, setBudget, setIncome, updateInvest, waterGoal, waterHolding } from "./actions";
 
 const NOW = new Date(2026, 5, 15, 12); // June 15, 2026 — local noon
 const TODAY = "2026-06-15";
@@ -215,7 +215,7 @@ describe("waterHolding — the Orchard's one-off watering (moved from App.tsx)",
   });
 });
 
-describe("addHolding / revalueHolding / removeHolding — planting and tending trees", () => {
+describe("addHolding / editHolding / removeHolding — planting and tending trees", () => {
   it("plants a holding at the end with a fresh id, no journal entry", () => {
     const s = withOrchard();
     const r = addHolding(s, { name: "Bonds", value: 800 });
@@ -228,10 +228,32 @@ describe("addHolding / revalueHolding / removeHolding — planting and tending t
 
   it("revalues in place: a plain value edit, never below 0, junk → 0 (revaluations always win)", () => {
     const s = withOrchard();
-    expect(revalueHolding(s, "h1", 1500).state.invest.holdings[0].value).toBe(1500);
-    expect(revalueHolding(s, "h1", -20).state.invest.holdings[0].value).toBe(0);
-    expect(revalueHolding(s, "h1", NaN).state.invest.holdings[0].value).toBe(0); // Number("abc") from the box
-    expect(revalueHolding(s, "h1", 1500).state.transactions).toBe(s.transactions);
+    expect(editHolding(s, "h1", { value: 1500 }).state.invest.holdings[0].value).toBe(1500);
+    expect(editHolding(s, "h1", { value: -20 }).state.invest.holdings[0].value).toBe(0);
+    expect(editHolding(s, "h1", { value: NaN }).state.invest.holdings[0].value).toBe(0); // Number("abc") from the box
+    expect(editHolding(s, "h1", { value: 1500 }).state.transactions).toBe(s.transactions);
+  });
+
+  it("renames in place: only the name changes, trimmed; journal notes keep the old one", () => {
+    const watered = waterHolding(withOrchard(), "h1", 250, NOW).state;
+    const r = editHolding(watered, "h1", { name: "  World fund " });
+    expect(r.state.invest.holdings).toEqual([{ ...watered.invest.holdings[0], name: "World fund" }]);
+    expect(r.state.transactions).toBe(watered.transactions);
+    // The link is by id, so undoing that watering still drains this tree.
+    expect(removeTransaction(r.state, watered.transactions[0].id).invest.holdings)
+      .toEqual([{ ...withOrchard().invest.holdings[0], name: "World fund" }]);
+  });
+
+  it("changes name and value in one go, and leaves the other holdings alone", () => {
+    const s = addHolding(withOrchard(), { name: "Bonds", value: 800 }).state;
+    const r = editHolding(s, "h1", { name: "World fund", value: 1500 });
+    expect(r.state.invest.holdings[0]).toMatchObject({ id: "h1", name: "World fund", value: 1500 });
+    expect(r.state.invest.holdings[1]).toBe(s.invest.holdings[1]);
+  });
+
+  it("refuses a blank name, even beside a good value", () => {
+    const s = withOrchard();
+    expect(editHolding(s, "h1", { name: "   ", value: 5 }).state).toBe(s);
   });
 
   it("removes a holding; its journal entries stay (dangling links are no-ops)", () => {
@@ -245,7 +267,7 @@ describe("addHolding / revalueHolding / removeHolding — planting and tending t
 
   it("revalue/remove of an unknown holding hands back the same state", () => {
     const s = withOrchard();
-    expect(revalueHolding(s, "nope", 5).state).toBe(s);
+    expect(editHolding(s, "nope", { value: 5 }).state).toBe(s);
     expect(removeHolding(s, "nope").state).toBe(s);
   });
 });
@@ -396,8 +418,8 @@ describe("hardening — no action writes an impossible number (1e400 → Infinit
     const s = withOrchard();
     expect(addHolding(s, { name: "Moon fund", value: Infinity }).state).toBe(s);
     expect(addHolding(s, { name: "Bad", value: -1 }).state).toBe(s);
-    expect(revalueHolding(s, "h1", Infinity).state).toBe(s);
-    expect(revalueHolding(s, "h1", NaN).state.invest.holdings[0].value).toBe(0); // unchanged rule
+    expect(editHolding(s, "h1", { value: Infinity }).state).toBe(s);
+    expect(editHolding(s, "h1", { value: NaN }).state.invest.holdings[0].value).toBe(0); // unchanged rule
   });
 
   it("commitments refuse non-finite or non-positive amounts", () => {

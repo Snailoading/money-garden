@@ -170,16 +170,27 @@ export function addHolding(state: State, holding: Omit<Holding, "id">): ActionRe
 }
 
 /**
- * Revalue a holding — a plain value edit that always wins over the journal
- * (markets move; waterings don't explain every dollar). Never below 0, and
- * a non-number (a junk box) becomes 0. Unknown id or an infinite value →
- * same state.
+ * Rename and/or revalue a holding; a part left out of the patch stays as it
+ * is. Revaluing is a plain edit that always wins over the journal (markets
+ * move; waterings don't explain every dollar). Never below 0, and a
+ * non-number (a junk box) becomes 0. Renaming leaves the journal alone: old
+ * waterings keep the name they were logged under. Unknown id, an infinite
+ * value or a blank name → same state.
  */
-export function revalueHolding(state: State, holdingId: string, value: number): ActionResult {
+export function editHolding(state: State, holdingId: string, patch: { name?: string; value?: number }): ActionResult {
   const inv = investOf(state);
-  if (isInfinite(value) || !inv.holdings.some((h) => h.id === holdingId)) return { state, events: [] };
-  // `value || 0` turns NaN (Number("abc") from the box) into 0.
-  const holdings = inv.holdings.map((h) => (h.id === holdingId ? { ...h, value: Math.max(0, value || 0) } : h));
+  const name = patch.name?.trim();
+  if (name === "" || (patch.value !== undefined && isInfinite(patch.value)) || !inv.holdings.some((h) => h.id === holdingId)) {
+    return { state, events: [] };
+  }
+  const holdings = inv.holdings.map((h) => (h.id !== holdingId ? h : {
+    ...h,
+    // `...(x && {…})` adds the key only when it's there, like
+    // `d | ({"name": n} if n else {})` in Python.
+    ...(name !== undefined && { name }),
+    // `|| 0` turns NaN (Number("abc") from the box) into 0.
+    ...(patch.value !== undefined && { value: Math.max(0, patch.value || 0) }),
+  }));
   return { state: { ...state, invest: { ...inv, holdings } }, events: [] };
 }
 

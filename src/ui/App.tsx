@@ -605,14 +605,15 @@ export function MoneyGarden() {
   // The income box hands us text; the engine takes a number (NaN → 0 there).
   const setIncome = (v: string) => commitOrRefuse(actions.setIncome(state, Number(v)));
 
-  // The orchard (engine actions: updateInvest, addHolding, revalueHolding,
+  // The orchard (engine actions: updateInvest, addHolding, editHolding,
   // removeHolding, waterHolding).
   const setInvest = (patch: Partial<Omit<Invest, "holdings">>) => commitOrRefuse(actions.updateInvest(state, patch));
   const addHolding = (h: { name: string; value: number }) => {
     if (commitOrRefuse(actions.addHolding(state, h))) showToast(`🌳 "${h.name}" planted in the orchard`);
   };
-  // The value box hands us text; the engine takes a number (junk → 0 there).
-  const updateHolding = (id: string, value: string) => commitOrRefuse(actions.revalueHolding(state, id, Number(value)));
+  const updateHolding = (id: string, patch: { name?: string; value?: number }) => {
+    if (commitOrRefuse(actions.editHolding(state, id, patch))) showToast("✏️ Holding updated");
+  };
   const deleteHolding = (id: string) => commit(actions.removeHolding(state, id));
 
   const waterOrchard = (id: string, amount: number) => {
