@@ -1,6 +1,6 @@
 /*
- * Small shared UI pieces: Stat, CardTitle, Empty, Field, PlantMini, PencilIcon, XIcon —
- * and isEnterInBox, the edit forms' "Enter saves" rule.
+ * Small shared UI pieces: Stat, CardTitle, Empty, Field, PlantMini, PencilIcon, XIcon,
+ * UnsavedNote and FormButtons — and isEnterInBox, the edit forms' "Enter saves" rule.
  */
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { C } from "./theme";
@@ -80,6 +80,54 @@ export function Field({ label, children }: { label: ReactNode; children: ReactNo
       {label}
       {children}
     </label>
+  );
+}
+
+/** Shown in an open edit form when another row was tapped over its unsaved changes. */
+export function UnsavedNote({ what }: { what: string }) {
+  return (
+    <div role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: C.tomatoText }}>
+      This {what} has unsaved changes. Save or cancel them first.
+    </div>
+  );
+}
+
+/** Save / Cancel / Delete in an edit form: as tall as its boxes (40px). */
+const formButton: CSSProperties = {
+  height: 40, padding: "0 11px", borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: "pointer",
+  // Three parts, not `border: …`: callers override just the colour, and React
+  // warns when a shorthand and one of its parts are mixed.
+  borderWidth: 1.5, borderStyle: "solid", borderColor: C.border, background: "transparent",
+};
+
+/**
+ * The bottom row of a row's edit form (useRowEditor). Leave out `onDelete`
+ * for something that can't be deleted, like a budget. `sure` = Delete was
+ * tapped once, so the next tap deletes; `name` is what a screen reader hears
+ * after "Delete".
+ */
+export function FormButtons({ canSave, onSave, onCancel, onDelete, sure = false, name }: {
+  canSave: boolean; onSave: () => void; onCancel: () => void; onDelete?: () => void; sure?: boolean; name?: string;
+}) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      <button className="mg-btn" onClick={onSave} disabled={!canSave}
+        style={{ ...formButton, background: canSave ? C.leafDark : "transparent", color: canSave ? C.inkContrast : C.inkSoft, borderColor: canSave ? "transparent" : C.border, cursor: canSave ? "pointer" : "not-allowed" }}>
+        Save
+      </button>
+      <button className="mg-btn" onClick={onCancel} style={{ ...formButton, color: C.inkSoft }}>
+        Cancel
+      </button>
+      {/* Delete sits at the far end, away from Save. One button for both
+          steps, so keyboard focus stays put. (A double-tap or held Enter
+          isn't a second step: useRowEditor's listProps.) */}
+      {onDelete && (
+        <button className="mg-btn" onClick={onDelete} aria-label={`${sure ? "Really delete" : "Delete"} ${name}`}
+          style={{ ...formButton, marginLeft: "auto", ...(sure ? { background: C.tomatoText, borderColor: "transparent", color: C.inkContrast } : { color: C.tomatoText }) }}>
+          {sure ? "Delete?" : "Delete"}
+        </button>
+      )}
+    </div>
   );
 }
 

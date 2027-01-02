@@ -31,9 +31,11 @@ leaves on that trunk; the engine could be transplanted into another frontend
 │  Recovery.tsx  shown INSTEAD of the garden when the save is unreadable │
 │  bits.tsx    Stat  CardTitle  Empty  Field  PlantMini                  │
 │              PencilIcon  XIcon (drawn edit/delete icons, centred)      │
+│              FormButtons  UnsavedNote (the row edit forms)             │
 │  hooks.ts    useReveal (entry anims)  useNearest/svgX (tooltips)       │
 │              useChartSize (charts drawn at their real px size)         │
 │              useArmed (two-step confirm: arm → Delete? → auto-disarm)  │
+│              useRowEditor (tap a row to edit it: focus, guards)        │
 │  store.ts    the one shared storage-adapter instance                   │
 │  storageNote.ts  the shed's "where your garden lives" line + the       │
 │              navigator.storage.persist() request (UI side, not engine) │
@@ -301,26 +303,38 @@ Page margins, card padding and the gaps between cards are CSS variables in
 below 480px. Use them for a new card instead of a number. `e2e/compact-header.mjs`
 checks both.
 
-## The ledger's edit form (since v0.18.14)
+## Tap a row to edit it (ledger since v0.18.14, the rest since v0.18.16)
 
-A ledger row is one `<button>`; tapping it swaps the row for its edit form,
-inside the same list. `Log.tsx` holds what that swap needs:
+Ledger entries, subscriptions and installments, budget plots and holdings are
+all rows you tap; the row is then swapped for its edit form, inside the same
+list. `useRowEditor` (hooks.ts) holds what that swap needs, one per list, so
+two lists on a tab (Budgets) can each have a form open. The boxes themselves
+stay in the tab component, which hands the hook their text as one string:
 
 - **Focus.** Swapping a row for a form drops keyboard focus to the page, so
   an effect (code React runs after `editingId` changes) puts it back: into the form when it opens (the
-  form itself on touch, so no keyboard; Amount with a mouse), and to
-  `focusNext` when it closes (the same entry, its neighbour after a delete,
-  or the ledger's title).
+  form itself on touch, so no keyboard; its first box with a mouse, or
+  always for a budget, which has just one), and to `focusNext` when it closes
+  (the same row, its neighbour after a delete, or the card's title).
 - **Unsaved changes.** `draft` is compared with `openedWith`. A changed form
-  isn't replaced when another row is tapped, and stays in the list when its
-  month or search leaves the screen (`strayEdit`). Switching to another tab
+  isn't replaced when another row is tapped. In the ledger it also stays when
+  its month or search leaves the screen (`strayEdit`, Log.tsx). Switching to another tab
   still discards it.
 - **Double-taps.** Everything here moves things under your finger, so
   `changedAt` notes when that happened, and `ignoreStrayClick` drops clicks
-  within 0.4s of it, plus any click the browser itself counts as a repeat. e2e scripts must pause about as long between taps.
+  within 0.4s of it, plus any click the browser itself counts as a repeat.
+  "Log payment" counts as such a change, so a double-tap pays once. e2e
+  scripts must pause about as long between taps.
 
-`e2e/ledger-tap.mjs`, `ledger-edit`, `ledger-days` and `no-spend-day` cover
-this; `isEnterInBox` (bits.tsx) is the "Enter saves" rule that every edit
+A subscription's row holds a second button, Log payment, and a button can't
+hold another. So its row button is an empty one that fills the row underneath
+(`.mg-vine-open`), and the text on top lets taps through.
+
+A holding's form saves only what was changed: watering that tree while its
+form is open raises its value, and a rename mustn't put the old one back.
+
+`e2e/ledger-tap.mjs`, `ledger-edit`, `ledger-days`, `no-spend-day` and
+`row-edit` cover this; `isEnterInBox` (bits.tsx) is the "Enter saves" rule that every edit
 form shares.
 
 Messages (toasts) are a new box each time inside one lasting

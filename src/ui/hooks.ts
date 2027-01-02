@@ -2,8 +2,9 @@
  * Shared chart hooks, verbatim from the reference.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { msUntilNextDay, todayISO } from "../engine/format";
+import { isEnterInBox } from "./bits";
 
 /**
  * Entry-animation trigger: flips true one frame after mount so CSS
@@ -42,6 +43,139 @@ export function useArmed(ms = 4000) {
     setArmedId(null);
   };
   return { armedId, arm, disarm };
+}
+
+/**
+ * "Tap a row to edit it": one list whose rows each open a form in their own
+ * place (the ledger, the vines, the plots, the holdings). It holds what they
+ * all need — which row is open, whether its form was touched, where focus
+ * goes, and the guards against double-taps. The boxes' own state stays in
+ * the component; `draft` is those boxes as one string, so the hook can tell
+ * a touched form from an untouched one without knowing what's in it.
+ *
+ * To use it: put `cardRef` on the list's card, `listProps` on the list and
+ * `formProps(id, save)` on the open form, give each row's button
+ * `data-entry={id}`, and the card's title `tabIndex={-1}`.
+ *
+ * `typeAtOnce` is for a form with a single box: opening it puts the cursor
+ * there on a phone too, since typing is all you can have come to do.
+ */
+export function useRowEditor(draft: string, { typeAtOnce = false } = {}) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  // The form's boxes as they were when it opened — to tell a touched form.
+  const [openedWith, setOpenedWith] = useState("");
+  const unsaved = editingId !== null && draft !== openedWith;
+  // Set when another row is tapped while this form has unsaved changes.
+  const [nudged, setNudged] = useState(false);
+  const { armedId, arm, disarm } = useArmed();
+  const cardRef = useRef<HTMLElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLInputElement>(null); // the form's first box
+  const coarsePointer = useMediaQuery("(pointer: coarse)");
+  // Where keyboard focus goes once the form has closed: a row's id, or
+  // "title". null = nothing to do (the form wasn't just closed by us).
+  const focusNext = useRef<string | null>(null);
+
+  // Opening, closing and arming all move things under your finger, so the
+  // second half of a double-tap would land on something you never aimed at:
+  // "Income" in the form that just opened, or the armed "Delete?". The list
+  // ignores it: a browser numbers quick repeat clicks in `detail` (2, 3, …),
+  // and since phones may not, also any tap within 0.4s of such a change.
+  // Keyboard presses have detail 0; there it's a held Enter that repeats.
+  // Starts at "now", the moment the tab opened: "Log one" on the Overview can
+  // sit right where the 🌵 button appears. (Only the first render's value counts.)
+  const changedAt = useRef(performance.now());
+  /** Something in the list just moved: ignore taps for the next 0.4s. */
+  const moved = () => { changedAt.current = performance.now(); };
+  const ignoreStrayClick = (e: MouseEvent) => {
+    if (e.detail > 1 || (e.detail === 1 && performance.now() - changedAt.current < 400)) e.stopPropagation();
+  };
+  const ignoreHeldEnter = (e: KeyboardEvent) => {
+    if (e.key === "Enter" && e.repeat && e.target instanceof HTMLButtonElement) e.preventDefault();
+  };
+
+  /** Bring the open form on screen (clear of the phone tab bar) and into focus. */
+  const showForm = () => {
+    // On touch, focusing a box would raise the keyboard over a form you may
+    // only want to read or delete from — so focus the form itself.
+    if (coarsePointer && !typeAtOnce) formRef.current?.focus({ preventScroll: true });
+    else boxRef.current?.focus({ preventScroll: true });
+    // "nearest": scroll only as far as needed; not at all if it's all visible.
+    // The page's scroll-padding (global.css) keeps it above the tab bar.
+    formRef.current?.scrollIntoView({ block: "nearest" });
+  };
+  // Opening or closing swaps a row for a form, which drops keyboard focus to
+  // the page. So after every swap: into the new form, or back to the row
+  // (found by id — a ledger entry's new date moves it), or on to its neighbour.
+  useEffect(() => {
+    if (editingId) return showForm();
+    const target = focusNext.current;
+    focusNext.current = null;
+    if (!target) return;
+    const card = cardRef.current;
+    const row = card?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(target)}"]`);
+    // Let go of the old box first. A precaution for Safari (Chrome doesn't
+    // need it): focus that code moves on from a text box may count as keyboard
+    // focus, which would leave an outline on the row after a tap.
+    (document.activeElement as HTMLElement | null)?.blur();
+    // The row can be gone (last one deleted, or re-dated to another month).
+    if (row) row.focus();
+    else card?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId]);
+
+  /**
+   * Open a row's form; `opened` is its `draft` before anything is typed.
+   * False = another form has unsaved changes: that one is pointed at and kept,
+   * so don't fill the boxes. (No formRef = its row is gone, deleted in another tab.)
+   */
+  const open = (id: string, opened: string): boolean => {
+    moved();
+    if (unsaved && formRef.current) {
+      setNudged(true);
+      showForm();
+      return false;
+    }
+    setOpenedWith(opened);
+    disarm();
+    setNudged(false);
+    setEditingId(id);
+    return true;
+  };
+  /** Close the form, then put keyboard focus on `next` (a row's id or "title"). */
+  const close = (next: string) => {
+    focusNext.current = next;
+    moved();
+    disarm();
+    setNudged(false);
+    setEditingId(null);
+  };
+
+  return {
+    editingId, unsaved, nudged, cardRef, formRef, boxRef, moved, open, close,
+    /** Close without touching focus (the form left the screen by other means). */
+    drop: () => setEditingId(null),
+    /** The open form's Delete was tapped once; the next tap counts. */
+    armed: editingId !== null && armedId === editingId,
+    arm: () => { moved(); if (editingId) arm(editingId); },
+    /** On whatever holds the rows: swallows double-taps and a held Enter. */
+    listProps: { onClickCapture: ignoreStrayClick, onKeyDownCapture: ignoreHeldEnter },
+    /** On the open form: Enter in a box saves, Escape closes. */
+    formProps: (id: string, save: () => void) => ({
+      ref: formRef, className: "mg-entry-form", tabIndex: -1, role: "group",
+      onKeyDown: (e: KeyboardEvent) => {
+        if (isEnterInBox(e) && !e.repeat) {
+          // Saving moves focus to the row, a button — and the rest of this
+          // same key press would then press it, reopening the form.
+          // preventDefault stops it here.
+          e.preventDefault();
+          save();
+        }
+        if (e.key === "Escape") close(id);
+      },
+      onChange: () => setNudged(false),
+    }),
+  };
 }
 
 /**

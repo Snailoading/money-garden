@@ -3,7 +3,6 @@
  * Rows are for reading; tap one to edit or delete it.
  */
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import type { State, Transaction } from "../../engine/types";
 import { CATEGORIES } from "../../engine/types";
 import type { Derived, MonthView } from "../../engine/stats";
@@ -13,8 +12,8 @@ import type { JournalFilter } from "../../engine/journal";
 import { groupByDate, isFilterActive, matchesFilter, newestDateFirst, SAVING_LABEL } from "../../engine/journal";
 import { dayHeading, fmt, monthLabel } from "../../engine/format";
 import { C, inputStyle } from "../theme";
-import { useDateDefault, useMediaQuery } from "../hooks";
-import { CardTitle, Empty, Field, isEnterInBox, XIcon } from "../bits";
+import { useDateDefault, useMediaQuery, useRowEditor } from "../hooks";
+import { CardTitle, Empty, Field, FormButtons, UnsavedNote, XIcon } from "../bits";
 
 /** Rows rendered per "page" of the ledger — more revealed via Show more. */
 const PAGE = 40;
@@ -43,13 +42,6 @@ const KIND_OPTIONS: [FilterKind, string][] = [
   ["goalSaving", "💧 Sent to goals"],
   ["investment", "🌳 Orchard investments"],
 ];
-/** Save / Cancel / Delete in the edit form: as tall as its boxes (40px). */
-const formButton: CSSProperties = {
-  height: 40, padding: "0 11px", borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: "pointer",
-  // Three parts, not `border: …`: callers override just the colour, and React
-  // warns when a shorthand and one of its parts are mixed.
-  borderWidth: 1.5, borderStyle: "solid", borderColor: C.border, background: "transparent",
-};
 /** Kinds whose entries carry a meaningful category (draws do — they're expenses). */
 const CATEGORY_KINDS: FilterKind[] = ["all", "expense", "draw"];
 
@@ -75,39 +67,14 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   const [date, setDate] = useDateDefault(today);
 
   // Inline editing — one entry at a time, in place of its row.
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [eType, setEType] = useState<"expense" | "income">("expense");
   const [eAmount, setEAmount] = useState("");
   const [eCategory, setECategory] = useState("groceries");
   const [eNote, setENote] = useState("");
   const [eDate, setEDate] = useState("");
-  // The form's boxes as they were when it opened — to tell a touched form.
-  const [openedWith, setOpenedWith] = useState("");
   const draft = JSON.stringify([eType, eAmount, eCategory, eNote, eDate]);
-  const unsaved = editingId !== null && draft !== openedWith;
-  // Set when another row is tapped while this form has unsaved changes.
-  const [nudged, setNudged] = useState(false);
-  const formRef = useRef<HTMLDivElement>(null);
-  const eAmountRef = useRef<HTMLInputElement>(null);
-  // Where keyboard focus goes once the form has closed: an entry's id, or
-  // "title". null = nothing to do (the form wasn't just closed by us).
-  const focusNext = useRef<string | null>(null);
-
-  // Opening, closing and arming all move things under your finger, so the
-  // second half of a double-tap would land on something you never aimed at:
-  // "Income" in the form that just opened, or the armed "Delete?". The list
-  // ignores it: a browser numbers quick repeat clicks in `detail` (2, 3, …),
-  // and since phones may not, also any tap within 0.4s of such a change.
-  // Keyboard presses have detail 0; there it's a held Enter that repeats.
-  // Starts at "now", the moment the tab opened: "Log one" on the Overview can
-  // sit right where the 🌵 button appears. (Only the first render's value counts.)
-  const changedAt = useRef(performance.now());
-  const ignoreStrayClick = (e: MouseEvent) => {
-    if (e.detail > 1 || (e.detail === 1 && performance.now() - changedAt.current < 400)) e.stopPropagation();
-  };
-  const ignoreHeldEnter = (e: KeyboardEvent) => {
-    if (e.key === "Enter" && e.repeat && e.target instanceof HTMLButtonElement) e.preventDefault();
-  };
+  const editor = useRowEditor(draft);
+  const { editingId } = editor;
 
   // Search & filters — the 🔍 morphs into a search pill; everything clears
   // when it collapses, so a narrowed list can never be an invisible mystery.
@@ -122,7 +89,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   const [fTo, setFTo] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE);
   const searchRef = useRef<HTMLInputElement>(null);
-  const ledgerCardRef = useRef<HTMLElement>(null);
+  const ledgerCardRef = editor.cardRef;
   // Below ~380px the pill can't fit the full placeholder next to its buttons.
   const narrowScreen = useMediaQuery("(max-width: 379px)");
   // Touch devices get the search pinned to the top of the viewport on focus:
@@ -151,36 +118,6 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Bring the open form on screen (clear of the phone tab bar) and into focus. */
-  const showForm = () => {
-    // On touch, focusing the Amount would raise the keyboard over a form you
-    // may only want to read or delete from — so focus the form itself.
-    if (coarsePointer) formRef.current?.focus({ preventScroll: true });
-    else eAmountRef.current?.focus({ preventScroll: true });
-    // "nearest": scroll only as far as needed; not at all if it's all visible.
-    // The page's scroll-padding (global.css) keeps it above the tab bar.
-    formRef.current?.scrollIntoView({ block: "nearest" });
-  };
-  // Opening or closing swaps a row for a form, which drops keyboard focus to
-  // the page. So after every swap: into the new form, or back to the entry
-  // (found by id — a new date moves its row), or on to its neighbour.
-  useEffect(() => {
-    if (editingId) return showForm();
-    const target = focusNext.current;
-    focusNext.current = null;
-    if (!target) return;
-    const card = ledgerCardRef.current;
-    const row = card?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(target)}"]`);
-    // Let go of the old box first. A precaution for Safari (Chrome doesn't
-    // need it): focus that code moves on from a text box may count as keyboard
-    // focus, which would leave an outline on the row after a tap.
-    (document.activeElement as HTMLElement | null)?.blur();
-    // The row can be gone (last one deleted, or re-dated to another month).
-    if (row) row.focus();
-    else card?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingId]);
-
   const openSearch = () => {
     setSearchOpen(true);
     // autoFocus only fires on mount; the input is always mounted (it animates),
@@ -194,51 +131,20 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
     setQuery(""); setFType("all"); setFCategory("all"); setFFrom(""); setFTo("");
   };
   const closeSearch = () => {
-    changedAt.current = performance.now(); // today's line appears right under the ✕
+    editor.moved(); // today's line appears right under the ✕
     clearFilters();
     setShowFilters(false);
     setSearchOpen(false);
   };
 
-  // Two-step delete, same idiom as the footer's reset: first tap arms the
-  // form's button ("Delete?"), auto-reverting after 4s; second tap deletes.
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const confirmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const armDelete = (id: string) => {
-    changedAt.current = performance.now();
-    setConfirmDeleteId(id);
-    clearTimeout(confirmTimer.current);
-    confirmTimer.current = setTimeout(() => setConfirmDeleteId(null), 4000);
-  };
-
   const openEdit = (t: Transaction) => {
-    // Another form is open with unsaved changes: don't throw them away, point
-    // at it. (No formRef = its entry is gone, deleted in another tab.)
-    if (unsaved && formRef.current) {
-      changedAt.current = performance.now();
-      setNudged(true);
-      showForm();
-      return;
-    }
     const type = t.type === "income" ? "income" : "expense";
-    changedAt.current = performance.now();
-    setOpenedWith(JSON.stringify([type, String(t.amount), t.category, t.note, t.date]));
-    setConfirmDeleteId(null);
-    setNudged(false);
-    setEditingId(t.id);
+    if (!editor.open(t.id, JSON.stringify([type, String(t.amount), t.category, t.note, t.date]))) return;
     setEType(type);
     setEAmount(String(t.amount));
     setECategory(t.category);
     setENote(t.note);
     setEDate(t.date);
-  };
-  /** Close the form, then put keyboard focus on `next` (an entry's id or "title"). */
-  const closeEdit = (next: string) => {
-    focusNext.current = next;
-    changedAt.current = performance.now();
-    setConfirmDeleteId(null);
-    setNudged(false);
-    setEditingId(null);
   };
   // Linked entries keep their type: saving entries belong to watering flows,
   // goalId/commitmentId entries have side effects a type change would orphan.
@@ -267,7 +173,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
       patch.category = eCategory; // draws/payments keep their type, not their category
     }
     updateTransaction(t.id, patch);
-    closeEdit(t.id);
+    editor.close(t.id);
   };
 
   const canAdd = Boolean(amount && date); // the button's look; submit() has the real rules
@@ -327,7 +233,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
   const noSpendTapped = useRef(false);
   const tapNoSpend = () => {
     noSpendTapped.current = true;
-    changedAt.current = performance.now(); // the rows move up under your finger
+    editor.moved(); // the rows move up under your finger
     markNoSpend();
   };
   useEffect(() => {
@@ -337,10 +243,10 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
 
   /** First tap arms, second deletes; focus moves to the next entry down. */
   const tapDelete = (t: Transaction) => {
-    if (confirmDeleteId !== t.id || !canRemoveTransaction(state, t)) return armDelete(t.id);
+    if (!editor.armed || !canRemoveTransaction(state, t)) return editor.arm();
     const next = shown[shown.findIndex((x) => x.id === t.id) + 1];
     deleteTransaction(t.id);
-    closeEdit(next?.id ?? "title");
+    editor.close(next?.id ?? "title");
   };
 
   // Rewind Show-more whenever the month or the filter changes — the
@@ -351,7 +257,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
     setPrevKey(listKey);
     setVisibleCount(PAGE);
     // An untouched form isn't worth carrying to another month.
-    if (strayEdit.length > 0 && !unsaved) setEditingId(null);
+    if (strayEdit.length > 0 && !editor.unsaved) editor.drop();
   }
 
   return (
@@ -448,7 +354,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
           <div style={{ fontSize: 12.5, color: C.inkSoft, margin: "-6px 0 0" }}>Tap an entry to edit or delete it.</div>
         )}
         {todayOpen && (
-          <div className="mg-today" onClickCapture={ignoreStrayClick}>
+          <div className="mg-today" onClickCapture={editor.listProps.onClickCapture}>
             <div>
               <h3 className="mg-day">Today</h3> <span>nothing logged yet</span>
             </div>
@@ -520,7 +426,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
               // search pill above still works (dates reach other months).
               <Empty text={view ? "Nothing was logged that month." : "Nothing logged yet this month."} />
             ) : (
-          <div onClickCapture={ignoreStrayClick} onKeyDownCapture={ignoreHeldEnter}>
+          <div {...editor.listProps}>
           {groupByDate(shown).map((day) => (
           <div key={day.date}>
           <h3 className="mg-day">{dayHeading(day.date, today, dateScoped)}</h3>
@@ -545,23 +451,11 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
               if (t.id === editingId) {
                 const bounds = linkedAmountBounds(state, t);
                 const typed = parseFloat(eAmount);
-                const armed = confirmDeleteId === t.id;
-                const sure = armed && canRemoveTransaction(state, t); // the next tap deletes
+                const { armed } = editor;
                 return (
                   <li key={t.id}>
-                  <div ref={formRef} className="mg-entry-form" tabIndex={-1} role="group" aria-label={`Edit ${entry}`}
-                    style={{ margin: "4px 0", padding: "12px 10px", borderRadius: 12, background: C.mist, border: `1.5px solid ${C.border}`, display: "grid", gap: 10 }}
-                    onKeyDown={(e) => {
-                      if (isEnterInBox(e) && !e.repeat) {
-                        // Saving moves focus to the entry's row, a button — and
-                        // the rest of this same key press would then press it,
-                        // reopening the form. preventDefault stops it here.
-                        e.preventDefault();
-                        saveEdit(t);
-                      }
-                      if (e.key === "Escape") closeEdit(t.id);
-                    }}
-                    onChange={() => setNudged(false)}>
+                  <div {...editor.formProps(t.id, () => saveEdit(t))} aria-label={`Edit ${entry}`}
+                    style={{ margin: "4px 0", padding: "12px 10px", borderRadius: 12, background: C.mist, border: `1.5px solid ${C.border}`, display: "grid", gap: 10 }}>
                     {!typeLocked(t) && (
                       <div style={{ display: "flex", gap: 8 }}>
                         {([["expense", "🧾 Expense"], ["income", "💵 Income"]] as const).map(([v, l]) => (
@@ -574,7 +468,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
                     )}
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
                       <Field label="Amount">
-                        <input className="mg-num" type="number" inputMode="decimal" min="0" step="0.01" value={eAmount} ref={eAmountRef}
+                        <input className="mg-num" type="number" inputMode="decimal" min="0" step="0.01" value={eAmount} ref={editor.boxRef}
                           onChange={(e) => setEAmount(e.target.value)} style={inputStyle} />
                       </Field>
                       {(typeLocked(t) ? t.type === "expense" : eType === "expense") && (
@@ -614,11 +508,7 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
                     {t.commitmentId && (
                       <div style={{ fontSize: 12, color: C.inkSoft }}>💸 A commitment payment — deleting it un-does the payment.</div>
                     )}
-                    {nudged && (
-                      <div role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: C.tomatoText }}>
-                        This entry has unsaved changes. Save or cancel them first.
-                      </div>
-                    )}
+                    {editor.nudged && <UnsavedNote what="entry" />}
                     {/* The first tap on Delete explains instead of offering
                         "Delete?": this watering's money was partly drawn since, so
                         removing it would leave the goal with a phantom balance. */}
@@ -627,24 +517,8 @@ export function Log({ state, d, view, today, addTransaction, deleteTransaction, 
                         🪣 Partly drawn — undo the draw first
                       </div>
                     )}
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                      <button className="mg-btn" onClick={() => saveEdit(t)} disabled={!canSaveFor(t)}
-                        style={{ ...formButton, background: canSaveFor(t) ? C.leafDark : "transparent", color: canSaveFor(t) ? C.inkContrast : C.inkSoft, borderColor: canSaveFor(t) ? "transparent" : C.border, cursor: canSaveFor(t) ? "pointer" : "not-allowed" }}>
-                        Save
-                      </button>
-                      <button className="mg-btn" onClick={() => closeEdit(t.id)} style={{ ...formButton, color: C.inkSoft }}>
-                        Cancel
-                      </button>
-                      {/* Delete sits at the far end, away from Save. */}
-                      {/* One button for both steps, so keyboard focus stays put.
-                          (A double-tap or held Enter isn't a second step:
-                          ignoreStrayClick, ignoreHeldEnter.) */}
-                      <button className="mg-btn" onClick={() => tapDelete(t)}
-                        aria-label={`${sure ? "Really delete" : "Delete"} ${entry}`}
-                        style={{ ...formButton, marginLeft: "auto", ...(sure ? { background: C.tomatoText, borderColor: "transparent", color: C.inkContrast } : { color: C.tomatoText }) }}>
-                        {sure ? "Delete?" : "Delete"}
-                      </button>
-                    </div>
+                    <FormButtons canSave={canSaveFor(t)} onSave={() => saveEdit(t)} onCancel={() => editor.close(t.id)}
+                      onDelete={() => tapDelete(t)} sure={armed && canRemoveTransaction(state, t)} name={entry} />
                   </div>
                   </li>
                 );

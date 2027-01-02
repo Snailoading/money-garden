@@ -8,8 +8,8 @@ import { DEFAULT_INVEST } from "../../engine/types";
 import type { Derived } from "../../engine/stats";
 import { fmt, monthKey, monthLabel, shortDate } from "../../engine/format";
 import { C, inputStyle } from "../theme";
-import { CardTitle, Field, XIcon } from "../bits";
-import { useArmed } from "../hooks";
+import { CardTitle, Field, FormButtons, UnsavedNote } from "../bits";
+import { useRowEditor } from "../hooks";
 import { OrchardTree } from "../art/OrchardTree";
 import { SvgProjection } from "../charts/SvgProjection";
 
@@ -26,7 +26,7 @@ export function Orchard({ state, d, setInvest, addHolding, updateHolding, delete
   /** Growing conditions only — holdings have their own handlers. */
   setInvest: (patch: Partial<Omit<Invest, "holdings">>) => void;
   addHolding: (h: Omit<Holding, "id">) => void;
-  updateHolding: (id: string, value: string) => void;
+  updateHolding: (id: string, patch: { name?: string; value?: number }) => void;
   deleteHolding: (id: string) => void;
   waterOrchard: (id: string, amount: number) => void;
 }) {
@@ -36,8 +36,37 @@ export function Orchard({ state, d, setInvest, addHolding, updateHolding, delete
   const [waterTarget, setWaterTarget] = useState("");
   const inv = state.invest || DEFAULT_INVEST;
   const f = d.fire;
-  // Two-step removal for holdings (shared hook — see hooks.ts).
-  const { armedId, arm, disarm } = useArmed();
+
+  // Inline holding editing — tap its row (useRowEditor), one at a time.
+  const [hName, setHName] = useState("");
+  const [hValue, setHValue] = useState("");
+  const [opened, setOpened] = useState({ name: "", value: "" }); // the boxes before typing
+  const tree = useRowEditor(JSON.stringify([hName, hValue]));
+  const openHolding = (h: Holding) => {
+    const was = { name: h.name, value: String(h.value) };
+    if (!tree.open(h.id, JSON.stringify([was.name, was.value]))) return; // another form has unsaved changes
+    setOpened(was); setHName(was.name); setHValue(was.value);
+  };
+  // An empty value can't be saved: it would wipe the holding down to $0.
+  const canSaveHolding = Boolean(hName.trim() && hValue !== "" && Number(hValue) >= 0 && Number.isFinite(Number(hValue)));
+  const saveHolding = (id: string) => {
+    if (!canSaveHolding) return;
+    // Only what was changed: watering this tree (just below) while its form
+    // is open raises its value, and a rename mustn't put the old one back.
+    const patch: { name?: string; value?: number } = {};
+    if (hName !== opened.name) patch.name = hName.trim();
+    if (hValue !== opened.value) patch.value = Number(hValue);
+    if (Object.keys(patch).length > 0) updateHolding(id, patch);
+    tree.close(id);
+  };
+  /** First tap arms, second deletes — a holding carries its whole value, so
+   * one stray tap must not fell a tree. Focus moves to the next row down. */
+  const tapDeleteHolding = (id: string) => {
+    if (!tree.armed) return tree.arm();
+    const next = inv.holdings[inv.holdings.findIndex((h) => h.id === id) + 1];
+    deleteHolding(id);
+    tree.close(next?.id ?? "title");
+  };
 
   const targetId = waterTarget || (inv.holdings[0] && inv.holdings[0].id) || "";
   const doWater = () => {
@@ -197,35 +226,41 @@ export function Orchard({ state, d, setInvest, addHolding, updateHolding, delete
         </section>
 
         {/* ---- trees in the orchard ---- */}
-        <section className="mg-card" style={{ padding: "var(--card-pad)" }}>
-          <CardTitle>Trees in the orchard <span className="mg-num" style={{ fontWeight: 400, color: C.inkSoft, fontSize: 15 }}>· {fmt(f.portfolio)}</span></CardTitle>
-          <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
+        <section ref={tree.cardRef} className="mg-card" style={{ padding: "var(--card-pad)" }}>
+          <CardTitle tabIndex={-1}>Trees in the orchard <span className="mg-num" style={{ fontWeight: 400, color: C.inkSoft, fontSize: 15 }}>· {fmt(f.portfolio)}</span></CardTitle>
+          {(inv.holdings || []).length > 0 && (
+            <div style={{ fontSize: 12.5, color: C.inkSoft, margin: "-6px 0 8px" }}>Tap a tree to edit or delete it.</div>
+          )}
+          <div {...tree.listProps} style={{ display: "grid", gap: 8, marginBottom: 12 }}>
             {(inv.holdings || []).length === 0 && (
               <div style={{ fontSize: 13.5, color: C.inkSoft, padding: "6px 0" }}>
                 Nothing planted yet. Anything that compounds counts — index funds, retirement accounts, high-yield savings.
               </div>
             )}
-            {(inv.holdings || []).map((h) => (
-              <div key={h.id} className="mg-row" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 12, border: `1.5px solid ${C.border}` }}>
-                <span style={{ fontSize: 18 }}>🌳</span>
-                <span style={{ flex: "1 1 120px", fontWeight: 600, fontSize: 14, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{h.name}</span>
-                <input className="mg-num" type="number" inputMode="decimal" min="0" value={h.value} aria-label={`Value of ${h.name}`}
-                  onChange={(e) => updateHolding(h.id, e.target.value)} style={{ ...inputStyle, flex: "0 1 110px", width: 110, minWidth: 84, padding: "6px 8px" }} />
-                {/* Two-step: a holding carries its whole value — one stray
-                    tap must not fell a tree. ✕ arms, Delete? removes. */}
-                {armedId === h.id ? (
-                  <button className="mg-btn mg-compact" onClick={() => { disarm(); deleteHolding(h.id); }}
-                    title="Really remove this holding" aria-label={`Really remove ${h.name}`}
-                    style={{ background: C.tomato, border: "none", borderRadius: 999, padding: "0 10px", fontWeight: 700, fontSize: 12, color: C.inkContrast, cursor: "pointer", whiteSpace: "nowrap" }}>
-                    Delete?
-                  </button>
-                ) : (
-                  // −4.7px sides: the 32px square takes the old ✕'s 22.6px of
-                  // the row (into the 10px gap and padding, clear of the
-                  // input), so rows that fit on one line before still do.
-                  <button className="mg-btn mg-icon-btn" onClick={() => arm(h.id)} title="Remove holding" aria-label={`Remove ${h.name}`}
-                    style={{ border: "none", background: "transparent", color: C.inkSoft, cursor: "pointer", fontSize: 14, marginLeft: -4.7, marginRight: -4.7 }}><XIcon /></button>
-                )}
+            {(inv.holdings || []).map((h) => h.id === tree.editingId ? (
+              <div key={h.id} {...tree.formProps(h.id, () => saveHolding(h.id))} aria-label={`Edit ${h.name}`}
+                style={{ padding: "12px 10px", borderRadius: 12, background: C.mist, border: `1.5px solid ${C.border}`, display: "grid", gap: 10 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8 }}>
+                  <Field label="Name">
+                    <input value={hName} maxLength={40} ref={tree.boxRef} onChange={(e) => setHName(e.target.value)} style={inputStyle} />
+                  </Field>
+                  <Field label="Value today">
+                    <input className="mg-num" type="number" inputMode="decimal" min="0" value={hValue} onChange={(e) => setHValue(e.target.value)} style={inputStyle} />
+                  </Field>
+                </div>
+                {tree.nudged && <UnsavedNote what="holding" />}
+                <FormButtons canSave={canSaveHolding} onSave={() => saveHolding(h.id)} onCancel={() => tree.close(h.id)}
+                  onDelete={() => tapDeleteHolding(h.id)} sure={tree.armed} name={h.name} />
+              </div>
+            ) : (
+              <div key={h.id} className="mg-row" style={{ minWidth: 0, borderRadius: 12, border: `1.5px solid ${C.border}` }}>
+                <button className="mg-entry" data-entry={h.id} onClick={() => openHolding(h)} aria-label={`Edit ${h.name}`} aria-describedby={`tree-${h.id}`}
+                  style={{ gap: 10, padding: "8px 10px" }}>
+                  <span style={{ fontSize: 18 }}>🌳</span>
+                  {/* A long name takes a second line before it's cut short. */}
+                  <span style={{ flex: "1 1 auto", minWidth: 0, fontWeight: 600, fontSize: 14, overflow: "hidden", overflowWrap: "anywhere", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2 }}>{h.name}</span>
+                  <b id={`tree-${h.id}`} className="mg-num" style={{ flex: "0 0 auto", fontSize: 15 }}>{fmt(h.value)}</b>
+                </button>
               </div>
             ))}
           </div>

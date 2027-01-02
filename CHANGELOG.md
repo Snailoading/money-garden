@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.18.16 — 2027-01-03 · *One gentle tap* 🧺
+
+### Changed
+
+- **Tap a subscription, installment, budget or holding to edit it**, the
+  same way as a ledger entry. The ✏️, ✕ and number boxes are gone from the
+  rows, so they're easier to read and shorter on a phone. Delete sits at
+  the far end of the form and still asks twice.
+- **Budgets and holdings now save when you tap Save**, not with every key
+  you press. An empty box can't be saved, so clearing one no longer turns
+  the amount into $0 on the way to a new one.
+- "Log payment" stays one tap on every running subscription and plan.
+
+### Added
+
+- **Holdings can be renamed.** Entries you logged before keep the old name.
+
+### Fixed
+
+- Double-tapping "Log payment" no longer logs the payment twice.
+
 ## 0.18.15 — 2027-01-01 · *Clear the path* 🌤️
 
 ### Changed

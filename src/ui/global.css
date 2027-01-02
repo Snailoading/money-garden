@@ -811,6 +811,139 @@ button.mg-tab {
 .mg-entry:active {
   background: var(--border);
 }
+/* A budget plot (Budgets): one button too, name and amounts over the bar.
+   8px wider than its text on both sides, so the pressed tile has room. */
+.mg-plot {
+  display: grid;
+  gap: 5px;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mg-plot:active {
+  background: var(--border);
+}
+/* A subscription or installment (Budgets). On a phone two lines: name and
+   amount, then the details beside Log payment; an installment's progress bar
+   goes underneath. From 640px one line, with the details under the name.
+   grid-template-areas draws the layout as text, one string per line. */
+.mg-vine {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "icon top top" ". detail pay";
+  gap: 4px 10px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+}
+.mg-vine.inst {
+  grid-template-areas: "icon top top" ". detail pay" ". bar bar";
+}
+.mg-vine.ended,
+.mg-vine.inst.ended {
+  grid-template-areas: "icon top top" ". detail detail";
+  opacity: 0.6;
+}
+/* Fills the row, under its text. The text lets taps through to it. */
+.mg-vine-open {
+  position: absolute;
+  inset: 0;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mg-vine-open:active {
+  background: var(--border);
+}
+.mg-vine > span,
+.v-name,
+.v-amount {
+  position: relative;
+  pointer-events: none;
+}
+.v-icon {
+  grid-area: icon;
+  font-size: 17px;
+}
+.v-top {
+  grid-area: top;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.v-name {
+  grid-area: name;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 14px;
+}
+.v-amount {
+  grid-area: amount;
+  flex: none;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 14px;
+}
+.v-detail {
+  grid-area: detail;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.v-pay {
+  grid-area: pay;
+  position: relative;
+}
+.v-bar {
+  grid-area: bar;
+  margin-top: 2px;
+}
+/* Too narrow for an installment's details beside the button. */
+@media (max-width: 379px) {
+  .mg-vine.inst:not(.ended) {
+    grid-template-areas: "icon top top" ". detail detail" ". bar pay";
+  }
+}
+@media (min-width: 640px) {
+  .mg-vine {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "icon name amount pay" "icon detail amount pay";
+    row-gap: 0;
+  }
+  .mg-vine.inst {
+    grid-template-areas: "icon name amount pay" "icon detail amount pay" "icon bar amount pay";
+  }
+  .mg-vine.ended,
+  .mg-vine.inst.ended {
+    grid-template-areas: "icon name name amount" "icon detail detail amount";
+  }
+  /* Its name and amount become cells of the row itself. */
+  .v-top {
+    display: contents;
+  }
+  .v-bar {
+    width: 100%;
+    max-width: 220px;
+    margin-top: 4px;
+  }
+}
 /* Room above and below the open form when it scrolls into view. */
 .mg-entry-form {
   outline: none;

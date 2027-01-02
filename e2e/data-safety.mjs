@@ -253,12 +253,14 @@ try {
     // A vine (subscription).
     const { page, pageErrors } = await open({ save: seedGarden });
     await tab(page, "Budgets");
-    await button(page, "Remove Streaming").click();
-    check("DS5 vine ✕ only arms (Delete? shown, vine kept)",
-      await button(page, "Really remove Streaming").isVisible() && (await garden(page)).commitments.length === 1);
-    check("DS5b …and disarms on its own", await until(button(page, "Really remove Streaming"), "hidden"));
-    await button(page, "Remove Streaming").click();
-    await button(page, "Really remove Streaming").click();
+    const pause = () => page.waitForTimeout(450); // as in DS4
+    await pause(); await button(page, "Edit Streaming").click(); await pause();
+    await button(page, "Delete Streaming").click();
+    check("DS5 a vine's Delete only arms (Delete? shown, vine kept)",
+      await button(page, "Really delete Streaming").isVisible() && (await garden(page)).commitments.length === 1);
+    check("DS5b …and disarms on its own", await until(button(page, "Really delete Streaming"), "hidden"));
+    await button(page, "Delete Streaming").click();
+    await pause(); await button(page, "Really delete Streaming").click();
     await settle(page);
     check("DS5c second tap removes it", (await garden(page)).commitments.length === 0);
     check("DS5d no page errors", pageErrors.length === 0, pageErrors.join(" | "));
@@ -268,12 +270,14 @@ try {
     // An orchard holding.
     const { page, pageErrors } = await open({ save: seedGarden });
     await tab(page, "Orchard");
-    await button(page, "Remove Index fund").click();
-    check("DS6 holding ✕ only arms (Delete? shown, holding kept)",
-      await button(page, "Really remove Index fund").isVisible() && (await garden(page)).invest.holdings.length === 1);
-    check("DS6b …and disarms on its own", await until(button(page, "Really remove Index fund"), "hidden"));
-    await button(page, "Remove Index fund").click();
-    await button(page, "Really remove Index fund").click();
+    const pause = () => page.waitForTimeout(450); // as in DS4
+    await pause(); await button(page, "Edit Index fund").click(); await pause();
+    await button(page, "Delete Index fund").click();
+    check("DS6 a holding's Delete only arms (Delete? shown, holding kept)",
+      await button(page, "Really delete Index fund").isVisible() && (await garden(page)).invest.holdings.length === 1);
+    check("DS6b …and disarms on its own", await until(button(page, "Really delete Index fund"), "hidden"));
+    await button(page, "Delete Index fund").click();
+    await pause(); await button(page, "Really delete Index fund").click();
     await settle(page);
     check("DS6c second tap removes it", (await garden(page)).invest.holdings.length === 0);
     check("DS6d no page errors", pageErrors.length === 0, pageErrors.join(" | "));
